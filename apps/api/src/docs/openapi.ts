@@ -1294,6 +1294,69 @@ const openApiDocument = {
         },
       },
     },
+
+
+    "/flights/operations/run": {
+      post: {
+        tags: ["Flights"],
+        summary: "Run flight initialization operations",
+        description:
+          "Applies personnel fatigue decay and automatically marks eligible flights as arrived. Requires a trusted Origin header.",
+        security: [{ sessionCookie: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["today", "currentMinutes"],
+                properties: {
+                  today: {
+                    type: "string",
+                    format: "date",
+                    example: "2026-12-01",
+                  },
+                  currentMinutes: {
+                    type: "integer",
+                    minimum: 0,
+                    maximum: 1439,
+                    example: 780,
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description: "Flight operations completed",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    decayedPersonnel: { type: "integer" },
+                    automaticallyArrivedFlights: { type: "integer" },
+                  },
+                  required: [
+                    "decayedPersonnel",
+                    "automaticallyArrivedFlights",
+                  ],
+                },
+              },
+            },
+          },
+          "400": {
+            description: "Invalid request body or local clock values",
+          },
+          "401": { description: "Authentication required" },
+          "403": {
+            description: "ADMIN or STAFF role required, or Origin rejected",
+          },
+        },
+      },
+    },
+
     "/flights/{id}": {
       get: {
         tags: ["Flights"],
@@ -1366,7 +1429,33 @@ const openApiDocument = {
           },
         },
       },
+      delete: {
+        tags: ["Flights"],
+        summary: "Delete a scheduled flight",
+        description:
+          "Deletes an editable future flight. Completed, cancelled, departed or past flights cannot be deleted. Requires a trusted Origin header.",
+        security: [{ sessionCookie: [] }],
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "string" },
+          },
+        ],
+        responses: {
+          "204": { description: "Flight deleted successfully" },
+          "400": { description: "Invalid flight ID" },
+          "401": { description: "Authentication required" },
+          "403": {
+            description: "ADMIN or STAFF role required, or Origin rejected",
+          },
+          "404": { description: "Flight not found" },
+          "409": { description: "Flight is locked and cannot be deleted" },
+        },
+      },
     },
+
     "/flights/{id}/status": {
       patch: {
         tags: ["Flights"],

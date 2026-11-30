@@ -1,4 +1,4 @@
-
+import { runFlightOperations } from "../services/flight-operations.service.js";
 import { randomBytes } from "node:crypto";
 import { Router, type NextFunction, type Response } from "express";
 import type { Prisma } from "../generated/prisma/client.js";
@@ -339,8 +339,15 @@ const personnel = await tx.personnel.findMany({
         );
       }
 
-      if (origin.id === destination.id) {
-        throw new FlightApiError(400, "INVALID_ROUTE", "Invalid flight route.");
+      if (
+        origin.id === destination.id ||
+        origin.cityId === destination.cityId
+      ) {
+        throw new FlightApiError(
+          400,
+          "INVALID_ROUTE",
+          "Origin and destination airports must be in different cities.",
+        );
       }
 
       const pilot = personnel.find((person) => person.id === input.pilotId);
@@ -731,7 +738,31 @@ if (!["all", "active", "completed"].includes(operation)) {
       }),
     ]);
 
+        // Global flight summary, independent of list filters and pagination.
+    const [
+      summaryTotalFlights,
+      summaryOnTimeFlights,
+      summaryDelayedCancelledFlights,
+    ] = await Promise.all([
+      prisma.flight.count(),
+      prisma.flight.count({
+        where: {
+          status: { in: ["SCHEDULED", "ARRIVED"] },
+        },
+      }),
+      prisma.flight.count({
+        where: {
+          status: { in: ["DELAYED", "CANCELLED"] },
+        },
+      }),
+    ]);
+
     res.status(200).json({
+        summary: {
+    totalFlights: summaryTotalFlights,
+    onTimeFlights: summaryOnTimeFlights,
+    cancelledOrDelayedFlights: summaryDelayedCancelledFlights,
+  },
       flights: flights.map((flight) => ({
         ...serializeFlight(flight),
         airlineName: flight.airline?.name ?? null,
@@ -827,6 +858,54 @@ router.get("/options", async (_req, res, next) => {
   }
 });
 
+// POST /flights/operations/run
+// Runs the legacy flight-page initialization operations.
+router.post(
+  "/operations/run",
+  requireTrustedOrigin,
+  async (req, res, next) => {
+    try {
+      if (!isRecord(req.body)) {
+        throw new FlightApiError(
+          400,
+          "INVALID_BODY",
+          "A valid JSON object is required.",
+        );
+      }
+
+      const today = readString(req.body, "today");
+      const currentMinutes = req.body.currentMinutes;
+
+      if (
+        !parseDateOnly(today) ||
+        typeof currentMinutes !== "number" ||
+        !Number.isInteger(currentMinutes) ||
+        currentMinutes < 0 ||
+        currentMinutes >= 1440
+      ) {
+        throw new FlightApiError(
+          400,
+          "INVALID_LOCAL_CLOCK",
+          "A valid local date and current minute value are required.",
+        );
+      }
+
+      const result = await runFlightOperations(
+        new Date(),
+        {},
+        {
+          today,
+          currentMinutes,
+        },
+      );
+
+      res.status(200).json(result);
+    } catch (error) {
+      handleError(error, res, next);
+    }
+  },
+);
+
 // GET /flights/:id
 router.get("/:id", async (req, res, next) => {
   try {
@@ -904,6 +983,62 @@ router.put("/:id", requireTrustedOrigin, async (req, res, next) => {
   }
 });
 
+// DELETE /flights/:id
+router.delete("/:id", requireTrustedOrigin, async (req, res, next) => {
+  try {
+    const id = getSingleRouteParam(req.params.id);
+
+    if (!id || id.length > 20) {
+      throw new FlightApiError(
+        400,
+        "INVALID_FLIGHT_ID",
+        "Invalid flight ID.",
+      );
+    }
+
+    await prisma.$transaction(
+      async (tx) => {
+        const flight = await tx.flight.findUnique({
+          where: { id },
+          select: {
+            id: true,
+            status: true,
+            departureDate: true,
+            departureTime: true,
+          },
+        });
+
+        if (!flight) {
+          throw new FlightApiError(
+            404,
+            "FLIGHT_NOT_FOUND",
+            "Flight not found.",
+          );
+        }
+
+        if (!isEditable(flight)) {
+          throw new FlightApiError(
+            409,
+            "FLIGHT_LOCKED",
+            "This flight can no longer be deleted.",
+          );
+        }
+
+        await tx.flight.delete({
+          where: { id },
+        });
+      },
+      {
+        isolationLevel: "Serializable",
+      },
+    );
+
+    res.status(204).send();
+  } catch (error) {
+    handleError(error, res, next);
+  }
+});
+
 // PATCH /flights/:id/status
 router.patch("/:id/status", requireTrustedOrigin, async (req, res, next) => {
   try {
@@ -920,31 +1055,161 @@ router.patch("/:id/status", requireTrustedOrigin, async (req, res, next) => {
       );
     }
 
-    const flight = await prisma.flight.findUnique({ where: { id } });
+    const updated = await prisma.$transaction(
+      async (tx) => {
+        const flight = await tx.flight.findUnique({
+          where: { id },
+          include: {
+            destinationAirport: {
+              select: {
+                id: true,
+                code: true,
+              },
+            },
+            crewAssignments: {
+              select: {
+                personnelId: true,
+              },
+            },
+          },
+        });
 
-    if (!flight) {
-      throw new FlightApiError(404, "FLIGHT_NOT_FOUND", "Flight not found.");
-    }
+        if (!flight) {
+          throw new FlightApiError(
+            404,
+            "FLIGHT_NOT_FOUND",
+            "Flight not found.",
+          );
+        }
 
-    const transitions: Record<string, string[]> = {
-      SCHEDULED: ["DELAYED", "BOARDING", "CANCELLED"],
-      DELAYED: ["SCHEDULED", "BOARDING", "CANCELLED"],
-      BOARDING: ["DEPARTED"],
-      DEPARTED: ["ARRIVED"],
-    };
+        const transitions: Record<string, string[]> = {
+          SCHEDULED: ["DELAYED", "BOARDING", "CANCELLED"],
+          DELAYED: ["SCHEDULED", "BOARDING", "CANCELLED"],
+          BOARDING: ["DEPARTED"],
+          DEPARTED: ["ARRIVED"],
+        };
 
-    if (!(transitions[flight.status] ?? []).includes(status)) {
-      throw new FlightApiError(
-        409,
-        "INVALID_STATUS_TRANSITION",
-        `Flight status cannot change from ${flight.status} to ${status}.`,
-      );
-    }
+        if (!(transitions[flight.status] ?? []).includes(status)) {
+          throw new FlightApiError(
+            409,
+            "INVALID_STATUS_TRANSITION",
+            `Flight status cannot change from ${flight.status} to ${status}.`,
+          );
+        }
 
-    const updated = await prisma.flight.update({
-      where: { id },
-      data: { status },
-    });
+        if (status === "ARRIVED") {
+          if (!flight.destinationAirport || !flight.destinationAirportId) {
+            throw new FlightApiError(
+              422,
+              "INVALID_REFERENCE",
+              "The flight destination airport is not available.",
+            );
+          }
+
+          const personnelIds = [
+            ...new Set(
+              [
+                flight.pilotId,
+                ...flight.crewAssignments.map((item) => item.personnelId),
+              ].filter(
+                (personnelId): personnelId is string =>
+                  typeof personnelId === "string" && personnelId.length > 0,
+              ),
+            ),
+          ];
+
+          if (personnelIds.length === 0) {
+            throw new FlightApiError(
+              422,
+              "INVALID_PERSONNEL",
+              "The flight has no assigned personnel.",
+            );
+          }
+
+          const personnel = await tx.personnel.findMany({
+            where: {
+              id: {
+                in: personnelIds,
+              },
+            },
+          });
+
+          if (personnel.length !== personnelIds.length) {
+            throw new FlightApiError(
+              422,
+              "INVALID_PERSONNEL",
+              "One or more assigned personnel records could not be found.",
+            );
+          }
+
+          const routeDuration = flight.originAirportId
+            ? await tx.routeDuration.findUnique({
+                where: {
+                  originAirportId_destinationAirportId: {
+                    originAirportId: flight.originAirportId,
+                    destinationAirportId: flight.destinationAirportId,
+                  },
+                },
+              })
+            : null;
+
+          // Legacy fallback: two hours when no route duration is configured.
+          const durationHours =
+            (routeDuration?.durationMinutes ?? 120) / 60;
+
+          const departureHour = Number.parseInt(
+            flight.departureTime.slice(0, 2),
+            10,
+          );
+
+          const nightMultiplier =
+            departureHour >= 0 && departureHour < 6 ? 1.5 : 1;
+
+          const fatigueIncrease = Math.round(
+            (durationHours <= 2.5 ? 15 : 20) * nightMultiplier,
+          );
+
+          const arrivalTime = new Date();
+
+          for (const person of personnel) {
+            const currentFatigue = Math.trunc(person.fatiguePoint ?? 0);
+
+            const newFatigue = Math.min(
+              currentFatigue + fatigueIncrease,
+              100,
+            );
+
+            await tx.personnel.update({
+              where: { id: person.id },
+              data: {
+                currentAirportId: flight.destinationAirportId,
+                currentLocation: flight.destinationAirport.code,
+                dailyFlightHours: Number(
+                  ((person.dailyFlightHours ?? 0) + durationHours).toFixed(1),
+                ),
+                fatiguePoint: newFatigue,
+                status: newFatigue >= 80 ? "Yorgun" : "Müsait",
+                risk:
+                  newFatigue >= 80
+                    ? "Yüksek"
+                    : newFatigue >= 50
+                      ? "Orta"
+                      : "Düşük",
+                lastDecayTime: arrivalTime,
+              },
+            });
+          }
+        }
+
+        return tx.flight.update({
+          where: { id },
+          data: { status },
+        });
+      },
+      {
+        isolationLevel: "Serializable",
+      },
+    );
 
     res.status(200).json({
       flight: serializeFlight(updated),
