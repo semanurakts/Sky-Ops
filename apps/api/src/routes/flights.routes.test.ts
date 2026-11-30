@@ -11,6 +11,7 @@ import {
   createSession,
   SESSION_COOKIE_NAME,
 } from "../services/session.service.js";
+import { runFlightOperations } from "../services/flight-operations.service.js";
 
 const trustedOrigin = "http://localhost:5173";
 
@@ -26,9 +27,11 @@ let server: ReturnType<typeof app.listen>;
 
 let countryId = "";
 let cityId = "";
+let secondCityId = "";
 let airlineId = "";
 let originAirportId = "";
 let destinationAirportId = "";
+let sameCityAirportId = "";
 let routeDurationId = "";
 let pilotId = "";
 let crewIds: string[] = [];
@@ -125,11 +128,13 @@ async function readError(response: Response): Promise<string | undefined> {
 before(async () => {
   const tag = randomUUID().replace(/-/g, "").slice(0, 7).toUpperCase();
 
-  countryId = `T${tag}`;
-  cityId = `city-${tag}`;
-  airlineId = `air-${tag}`;
-  originAirportId = `org-${tag}`;
-  destinationAirportId = `dst-${tag}`;
+countryId = `T${tag}`;
+cityId = `city-${tag}`;
+secondCityId = `city2-${tag}`;
+airlineId = `air-${tag}`;
+originAirportId = `org-${tag}`;
+destinationAirportId = `dst-${tag}`;
+sameCityAirportId = `same-${tag}`;
   routeDurationId = `rd-${tag}`;
   airlineCode = `T${tag}`;
 
@@ -143,12 +148,19 @@ before(async () => {
     },
   });
 
-  await prisma.city.create({
-    data: {
-      id: cityId,
-      name: `Test City ${tag}`,
-      countryId,
-    },
+  await prisma.city.createMany({
+    data: [
+      {
+        id: cityId,
+        name: `Test City One ${tag}`,
+        countryId,
+      },
+      {
+        id: secondCityId,
+        name: `Test City Two ${tag}`,
+        countryId,
+      },
+    ],
   });
 
   await prisma.airline.create({
@@ -160,7 +172,7 @@ before(async () => {
     },
   });
 
-  await prisma.airport.createMany({
+    await prisma.airport.createMany({
     data: [
       {
         id: originAirportId,
@@ -172,6 +184,12 @@ before(async () => {
         id: destinationAirportId,
         code: destinationCode,
         name: `Test Destination ${tag}`,
+        cityId: secondCityId,
+      },
+      {
+        id: sameCityAirportId,
+        code: `S${tag}`,
+        name: `Test Same City Airport ${tag}`,
         cityId,
       },
     ],
@@ -270,7 +288,7 @@ after(async () => {
     await prisma.airport.deleteMany({
       where: {
         id: {
-          in: [originAirportId, destinationAirportId],
+          in: [originAirportId, destinationAirportId, sameCityAirportId],
         },
       },
     });
@@ -282,11 +300,15 @@ after(async () => {
     });
   }
 
-  if (cityId) {
-    await prisma.city.deleteMany({
-      where: { id: cityId },
-    });
-  }
+if (cityId && secondCityId) {
+  await prisma.city.deleteMany({
+    where: {
+      id: {
+        in: [cityId, secondCityId],
+      },
+    },
+  });
+}
 
   if (countryId) {
     await prisma.country.deleteMany({
@@ -370,6 +392,49 @@ test("Flight creation rejects requests without a trusted Origin", async () => {
   assert.equal(await readError(response), "UNTRUSTED_ORIGIN");
 });
 
+test("PASSENGER cannot run flight operations", async () => {
+  const response = await request("/flights/operations/run", {
+    role: "PASSENGER",
+    method: "POST",
+    origin: trustedOrigin,
+    body: {
+      today: dateInDays(0),
+      currentMinutes: 600,
+    },
+  });
+
+  assert.equal(response.status, 403);
+});
+
+test("Flight operations reject requests without a trusted Origin", async () => {
+  const response = await request("/flights/operations/run", {
+    role: "ADMIN",
+    method: "POST",
+    body: {
+      today: dateInDays(0),
+      currentMinutes: 600,
+    },
+  });
+
+  assert.equal(response.status, 403);
+  assert.equal(await readError(response), "UNTRUSTED_ORIGIN");
+});
+
+test("Flight operations reject invalid local clock values", async () => {
+  const response = await request("/flights/operations/run", {
+    role: "ADMIN",
+    method: "POST",
+    origin: trustedOrigin,
+    body: {
+      today: "2026-02-30",
+      currentMinutes: 600,
+    },
+  });
+
+  assert.equal(response.status, 400);
+  assert.equal(await readError(response), "INVALID_LOCAL_CLOCK");
+});
+
 test("Flight creation validates required fields", async () => {
   const response = await request("/flights", {
     role: "ADMIN",
@@ -404,6 +469,23 @@ test("STAFF can create a valid flight", async () => {
 
   assert.equal(payload.flight.flightNo, `${airlineCode}-0001`);
   assert.equal(payload.flight.status, "SCHEDULED");
+});
+
+test("Flights between airports in the same city are rejected", async () => {
+  const response = await request("/flights", {
+    role: "ADMIN",
+    method: "POST",
+    origin: trustedOrigin,
+    body: makeFlightInput({
+      flightNumber: "0002",
+      destinationAirportId: sameCityAirportId,
+      departureTime: "17:00",
+      gate: "B-03",
+    }),
+  });
+
+  assert.equal(response.status, 400);
+  assert.equal(await readError(response), "INVALID_ROUTE");
 });
 
 test("Duplicate active flight numbers are rejected", async () => {
@@ -532,6 +614,30 @@ test("Valid flight status transitions are accepted", async () => {
 
     assert.equal(payload.flight.status, status);
   }
+
+  const origin = await prisma.airport.findUnique({
+    where: { id: originAirportId },
+    select: { code: true },
+  });
+
+  assert.ok(origin);
+
+  await prisma.personnel.updateMany({
+    where: {
+      id: {
+        in: [pilotId, ...crewIds],
+      },
+    },
+    data: {
+      currentAirportId: originAirportId,
+      currentLocation: origin.code,
+      dailyFlightHours: 0,
+      fatiguePoint: 0,
+      status: "AVAILABLE",
+      risk: null,
+      lastDecayTime: null,
+    },
+  });
 });
 
 test("Arrived flights cannot be edited", async () => {
@@ -592,7 +698,9 @@ test("Scheduled flights can be cancelled", async () => {
 });
 
 test("All operation includes active and completed flights", async () => {
-  const response = await request("/flights", {
+  const response = await request(
+  `/flights?search=${encodeURIComponent(airlineCode)}&pageSize=50`,
+  {
     role: "STAFF",
   });
 
@@ -635,7 +743,9 @@ test("Active operation excludes terminal flights", async () => {
 });
 
 test("Completed operation returns terminal flights", async () => {
-  const response = await request("/flights?operation=completed", {
+  const response = await request(
+  `/flights?operation=completed&search=${encodeURIComponent(airlineCode)}&pageSize=50`,
+  {
     role: "STAFF",
   });
 
@@ -665,4 +775,364 @@ test("Invalid operation filters are rejected", async () => {
 
   assert.equal(response.status, 400);
   assert.equal(await readError(response), "INVALID_OPERATION");
+});
+
+test("Flight summary is independent of filters and pagination", async () => {
+  const response = await request("/flights?page=1&pageSize=1", {
+    role: "STAFF",
+  });
+
+  assert.equal(response.status, 200);
+
+  const payload = await response.json() as {
+    summary: {
+      totalFlights: number;
+      onTimeFlights: number;
+      cancelledOrDelayedFlights: number;
+    };
+  };
+
+  assert.ok(Number.isInteger(payload.summary.totalFlights));
+  assert.ok(Number.isInteger(payload.summary.onTimeFlights));
+  assert.ok(Number.isInteger(payload.summary.cancelledOrDelayedFlights));
+
+  assert.ok(payload.summary.totalFlights >= 2);
+  assert.ok(payload.summary.onTimeFlights >= 1);
+  assert.ok(payload.summary.cancelledOrDelayedFlights >= 1);
+
+  const activeResponse = await request(
+    "/flights?operation=active&page=1&pageSize=1",
+    { role: "STAFF" },
+  );
+
+  assert.equal(activeResponse.status, 200);
+
+  const activePayload = await activeResponse.json() as {
+    summary: {
+      totalFlights: number;
+      onTimeFlights: number;
+      cancelledOrDelayedFlights: number;
+    };
+  };
+
+  assert.deepEqual(activePayload.summary, payload.summary);
+
+  const completedResponse = await request(
+    "/flights?operation=completed&page=1&pageSize=1",
+    { role: "STAFF" },
+  );
+
+  assert.equal(completedResponse.status, 200);
+
+  const completedPayload = await completedResponse.json() as {
+    summary: {
+      totalFlights: number;
+      onTimeFlights: number;
+      cancelledOrDelayedFlights: number;
+    };
+  };
+
+  assert.deepEqual(completedPayload.summary, payload.summary);
+});
+
+test("Arrived flights cannot be deleted", async () => {
+  const response = await request(
+    `/flights/${encodeURIComponent(createdFlightIds[0])}`,
+    {
+      role: "ADMIN",
+      method: "DELETE",
+      origin: trustedOrigin,
+    },
+  );
+
+  assert.equal(response.status, 409);
+  assert.equal(await readError(response), "FLIGHT_LOCKED");
+});
+
+test("Future scheduled flights can be deleted", async () => {
+  const createResponse = await request("/flights", {
+    role: "ADMIN",
+    method: "POST",
+    origin: trustedOrigin,
+    body: makeFlightInput({
+      flightNumber: "0099",
+      departureDate: dateInDays(10),
+      departureTime: "20:00",
+      gate: "Z-99",
+    }),
+  });
+
+  assert.equal(createResponse.status, 201);
+
+  const created = await createResponse.json() as {
+    flight: { id: string };
+  };
+
+  createdFlightIds.push(created.flight.id);
+
+  const deleteResponse = await request(
+    `/flights/${encodeURIComponent(created.flight.id)}`,
+    {
+      role: "ADMIN",
+      method: "DELETE",
+      origin: trustedOrigin,
+    },
+  );
+
+  assert.equal(deleteResponse.status, 204);
+
+  const detailsResponse = await request(
+    `/flights/${encodeURIComponent(created.flight.id)}`,
+    { role: "STAFF" },
+  );
+
+  assert.equal(detailsResponse.status, 404);
+});
+
+test("Arriving a flight updates assigned personnel location and fatigue", async () => {
+  const origin = await prisma.airport.findUnique({
+    where: { id: originAirportId },
+    select: { code: true },
+  });
+
+  const destination = await prisma.airport.findUnique({
+    where: { id: destinationAirportId },
+    select: { code: true },
+  });
+
+  assert.ok(origin);
+  assert.ok(destination);
+
+  const suffix = randomUUID().replace(/-/g, "").slice(0, 8);
+
+  const arrivalPilotId = `ap-${suffix}`;
+  const arrivalCrewIds = [`ac1-${suffix}`, `ac2-${suffix}`];
+
+  await prisma.personnel.createMany({
+    data: [
+      {
+        id: arrivalPilotId,
+        name: "Arrival Test Pilot",
+        role: "Pilot",
+        status: "AVAILABLE",
+        currentAirportId: originAirportId,
+        currentLocation: origin.code,
+      },
+      {
+        id: arrivalCrewIds[0],
+        name: "Arrival Test Crew One",
+        role: "Kabin Memuru",
+        status: "AVAILABLE",
+        currentAirportId: originAirportId,
+        currentLocation: origin.code,
+      },
+      {
+        id: arrivalCrewIds[1],
+        name: "Arrival Test Crew Two",
+        role: "Kabin Memuru",
+        status: "AVAILABLE",
+        currentAirportId: originAirportId,
+        currentLocation: origin.code,
+      },
+    ],
+  });
+
+  createdPersonnelIds.push(arrivalPilotId, ...arrivalCrewIds);
+
+  const createResponse = await request("/flights", {
+    role: "ADMIN",
+    method: "POST",
+    origin: trustedOrigin,
+    body: makeFlightInput({
+      flightNumber: "0098",
+      departureDate: dateInDays(12),
+      departureTime: "12:00",
+      gate: "Y-98",
+      pilotId: arrivalPilotId,
+      crewIds: arrivalCrewIds,
+    }),
+  });
+
+  assert.equal(createResponse.status, 201);
+
+  const created = await createResponse.json() as {
+    flight: { id: string };
+  };
+
+  createdFlightIds.push(created.flight.id);
+
+  for (const status of ["BOARDING", "DEPARTED", "ARRIVED"]) {
+    const response = await request(
+      `/flights/${encodeURIComponent(created.flight.id)}/status`,
+      {
+        role: "ADMIN",
+        method: "PATCH",
+        origin: trustedOrigin,
+        body: { status },
+      },
+    );
+
+    assert.equal(response.status, 200);
+  }
+
+  const personnel = await prisma.personnel.findMany({
+    where: {
+      id: {
+        in: [arrivalPilotId, ...arrivalCrewIds],
+      },
+    },
+  });
+
+  assert.equal(personnel.length, 3);
+
+  for (const person of personnel) {
+    assert.equal(person.currentAirportId, destinationAirportId);
+    assert.equal(person.currentLocation, destination.code);
+    assert.equal(person.dailyFlightHours, 1.5);
+    assert.equal(person.fatiguePoint, 15);
+    assert.equal(person.status, "Müsait");
+    assert.equal(person.risk, "Düşük");
+    assert.ok(person.lastDecayTime);
+  }
+});
+
+test("Flight operations reduce fatigue by five points per full hour", async () => {
+  const suffix = randomUUID().replace(/-/g, "").slice(0, 8);
+  const personId = `decay-${suffix}`;
+
+  const now = new Date();
+  const lastDecayTime = new Date(
+    now.getTime() - 3 * 60 * 60 * 1000 - 30 * 60 * 1000,
+  );
+
+  await prisma.personnel.create({
+    data: {
+      id: personId,
+      name: "Fatigue Decay Test",
+      role: "Pilot",
+      status: "Yorgun",
+      risk: "Yüksek",
+      fatiguePoint: 35,
+      dailyFlightHours: 2,
+      lastDecayTime,
+    },
+  });
+
+  createdPersonnelIds.push(personId);
+
+  const result = await runFlightOperations(now, {
+    personnelIds: [personId],
+    flightIds: [],
+  });
+
+  const person = await prisma.personnel.findUniqueOrThrow({
+    where: { id: personId },
+  });
+
+  assert.equal(result.decayedPersonnel, 1);
+  assert.equal(person.fatiguePoint, 20);
+  assert.equal(person.status, "Müsait");
+  assert.equal(person.risk, "Düşük");
+
+  assert.equal(
+    person.lastDecayTime?.getTime(),
+    lastDecayTime.getTime() + 3 * 60 * 60 * 1000,
+  );
+});
+
+test("Flight operations automatically arrive flights after 60 minutes", async () => {
+  const suffix = randomUUID().replace(/-/g, "").slice(0, 8);
+
+  const autoPilotId = `auto-p-${suffix}`;
+  const autoCrewIds = [`auto-c1-${suffix}`, `auto-c2-${suffix}`];
+
+  const origin = await prisma.airport.findUniqueOrThrow({
+    where: { id: originAirportId },
+    select: { code: true },
+  });
+
+  await prisma.personnel.createMany({
+    data: [
+      {
+        id: autoPilotId,
+        name: "Auto Arrival Pilot",
+        role: "Pilot",
+        status: "AVAILABLE",
+        currentAirportId: originAirportId,
+        currentLocation: origin.code,
+      },
+      {
+        id: autoCrewIds[0],
+        name: "Auto Arrival Crew One",
+        role: "Kabin Memuru",
+        status: "AVAILABLE",
+        currentAirportId: originAirportId,
+        currentLocation: origin.code,
+      },
+      {
+        id: autoCrewIds[1],
+        name: "Auto Arrival Crew Two",
+        role: "Kabin Memuru",
+        status: "AVAILABLE",
+        currentAirportId: originAirportId,
+        currentLocation: origin.code,
+      },
+    ],
+  });
+
+  createdPersonnelIds.push(autoPilotId, ...autoCrewIds);
+
+  const departureDate = dateInDays(5);
+
+  const createResponse = await request("/flights", {
+    role: "ADMIN",
+    method: "POST",
+    origin: trustedOrigin,
+    body: makeFlightInput({
+      flightNumber: "0097",
+      departureDate,
+      departureTime: "12:00",
+      gate: "AUTO-97",
+      pilotId: autoPilotId,
+      crewIds: autoCrewIds,
+    }),
+  });
+
+  assert.equal(createResponse.status, 201);
+
+  const created = await createResponse.json() as {
+    flight: { id: string };
+  };
+
+  createdFlightIds.push(created.flight.id);
+
+  const simulatedNow = new Date(`${departureDate}T14:00:00.000Z`);
+
+  const result = await runFlightOperations(simulatedNow, {
+    personnelIds: [autoPilotId, ...autoCrewIds],
+    flightIds: [created.flight.id],
+  });
+
+  assert.equal(result.automaticallyArrivedFlights, 1);
+
+  const flight = await prisma.flight.findUniqueOrThrow({
+    where: { id: created.flight.id },
+  });
+
+  assert.equal(flight.status, "ARRIVED");
+
+  const personnel = await prisma.personnel.findMany({
+    where: {
+      id: { in: [autoPilotId, ...autoCrewIds] },
+    },
+  });
+
+  assert.equal(personnel.length, 3);
+
+  for (const person of personnel) {
+    assert.equal(person.currentAirportId, destinationAirportId);
+    assert.equal(person.currentLocation, `D${airlineCode.slice(1)}`);
+    assert.equal(person.fatiguePoint, 0);
+    assert.equal(person.dailyFlightHours, 0);
+  }
 });
