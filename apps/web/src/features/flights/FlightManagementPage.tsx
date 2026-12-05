@@ -1,12 +1,16 @@
-
 import {
   useEffect,
+  useId,
+  useRef,
   useState,
   type FormEvent,
 } from "react";
 
 import type { DashboardLanguage } from "../dashboard/components/DashboardSidebar";
 
+import flatpickr from "flatpickr";
+import { Turkish } from "flatpickr/dist/l10n/tr.js";
+import "flatpickr/dist/flatpickr.min.css";
 import "./FlightManagementPage.css";
 
 type FlightStatus =
@@ -19,11 +23,44 @@ type FlightStatus =
 
 type OperationFilter = "all" | "active" | "completed";
 
+type FlightPaginationItem = number | string;
+
+function getFlightPaginationItems(page: number, totalPages: number): FlightPaginationItem[] {
+  if (totalPages <= 1) return [];
+
+  let startPage = Math.max(1, page - 7);
+  let endPage = Math.min(totalPages, startPage + 14);
+
+  if (endPage - startPage < 14) {
+    startPage = Math.max(1, endPage - 14);
+  }
+
+  const items: FlightPaginationItem[] = [];
+
+  if (startPage > 1) {
+    items.push(1);
+    if (startPage > 2) items.push("ellipsis-left");
+  }
+
+  for (let current = startPage; current <= endPage; current++) {
+    items.push(current);
+  }
+
+  if (endPage < totalPages) {
+    if (endPage < totalPages - 1) items.push("ellipsis-right");
+    items.push(totalPages);
+  }
+
+  return items;
+}
+
 interface AirportOption {
   id: string;
   code: string;
   name: string;
-  city: { name: string };
+  city: {
+    name: string;
+  };
 }
 
 interface AirlineOption {
@@ -97,7 +134,14 @@ interface FlightDetails extends FlightRow {
   }>;
 }
 
+interface FlightSummary {
+  totalFlights: number;
+  onTimeFlights: number;
+  cancelledOrDelayedFlights: number;
+}
+
 interface FlightListResponse {
+  summary: FlightSummary;
   flights: FlightRow[];
   pagination: {
     page: number;
@@ -212,12 +256,30 @@ function getStatusLabel(
   language: DashboardLanguage,
 ): string {
   const labels: Record<FlightStatus, { tr: string; en: string }> = {
-    SCHEDULED: { tr: "Planlandı", en: "Scheduled" },
-    BOARDING: { tr: "Yolcu Alımı", en: "Boarding" },
-    DEPARTED: { tr: "Havalandı", en: "Departed" },
-    ARRIVED: { tr: "İndi", en: "Arrived" },
-    DELAYED: { tr: "Gecikmeli", en: "Delayed" },
-    CANCELLED: { tr: "İptal", en: "Cancelled" },
+    SCHEDULED: {
+      tr: "Planlandı",
+      en: "Scheduled",
+    },
+    BOARDING: {
+      tr: "Yolcu Alımı",
+      en: "Boarding",
+    },
+    DEPARTED: {
+      tr: "Havalandı",
+      en: "Departed",
+    },
+    ARRIVED: {
+      tr: "İndi",
+      en: "Arrived",
+    },
+    DELAYED: {
+      tr: "Gecikmeli",
+      en: "Delayed",
+    },
+    CANCELLED: {
+      tr: "İptal",
+      en: "Cancelled",
+    },
   };
 
   return labels[status][language];
@@ -252,18 +314,226 @@ function isAtOrigin(
   return airport || hasNoLocation;
 }
 
+
+type AutocompleteOption = {
+  id: string;
+  label: string;
+  searchText?: string;
+  detail?: string;
+};
+
+function AutocompleteField({
+  value,
+  options,
+  placeholder,
+  ariaLabel,
+  noResultsText,
+  locale,
+  onChange,
+  required = false,
+  disabled = false,
+}: {
+  value: string;
+  options: AutocompleteOption[];
+  placeholder: string;
+  ariaLabel: string;
+  noResultsText: string;
+  locale: "tr" | "en";
+  onChange: (id: string) => void;
+  required?: boolean;
+  disabled?: boolean;
+}) {
+  const [query, setQuery] = useState("");
+  const [isOpen, setIsOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
+
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const listId = useId();
+
+  const selectedLabel =
+    options.find((option) => option.id === value)?.label ?? "";
+
+    useEffect(() => {
+    const input = wrapperRef.current?.querySelector("input");
+
+    // Do not overwrite text while the user is actively editing the field.
+    if (input && document.activeElement === input) {
+      return;
+    }
+
+    setQuery(selectedLabel);
+    setIsOpen(false);
+    setActiveIndex(-1);
+  }, [value, selectedLabel]);
+
+  useEffect(() => {
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (
+        wrapperRef.current &&
+        !wrapperRef.current.contains(event.target as Node)
+      ) {
+        setIsOpen(false);
+        setActiveIndex(-1);
+      }
+    };
+
+    document.addEventListener("mousedown", handleOutsideClick);
+
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+    };
+  }, []);
+
+  const localeCode = locale === "tr" ? "tr-TR" : "en-US";
+  const searchTerm = query.trim().toLocaleLowerCase(localeCode);
+
+  const filteredOptions = options.filter((option) => {
+    const searchableText =
+      `${option.label} ${option.searchText ?? ""}`.toLocaleLowerCase(
+        localeCode,
+      );
+
+    return searchableText.includes(searchTerm);
+  });
+
+  const selectOption = (option: AutocompleteOption) => {
+    setQuery(option.label);
+    onChange(option.id);
+    setIsOpen(false);
+    setActiveIndex(-1);
+  };
+
+  return (
+    <div className="flight-autocomplete" ref={wrapperRef}>
+      <input
+        type="text"
+        className="flight-autocomplete-input"
+        value={query}
+        placeholder={placeholder}
+        aria-label={ariaLabel}
+        aria-required={required}
+        aria-autocomplete="list"
+        aria-haspopup="listbox"
+        aria-expanded={isOpen && !disabled}
+        aria-controls={listId}
+        aria-activedescendant={
+          activeIndex >= 0
+            ? `${listId}-option-${activeIndex}`
+            : undefined
+        }
+        autoComplete="off"
+        required={required}
+        disabled={disabled}
+        onChange={(event) => {
+          setQuery(event.target.value);
+          onChange("");
+          setIsOpen(true);
+          setActiveIndex(-1);
+        }}
+        onFocus={() => {
+          if (!disabled) {
+            setIsOpen(true);
+          }
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown") {
+            event.preventDefault();
+            setIsOpen(true);
+
+            setActiveIndex((current) =>
+              filteredOptions.length === 0
+                ? -1
+                : current >= filteredOptions.length - 1
+                  ? 0
+                  : current + 1,
+            );
+          } else if (event.key === "ArrowUp") {
+            event.preventDefault();
+            setIsOpen(true);
+
+            setActiveIndex((current) =>
+              filteredOptions.length === 0
+                ? -1
+                : current <= 0
+                  ? filteredOptions.length - 1
+                  : current - 1,
+            );
+          } else if (event.key === "Enter" && isOpen) {
+            event.preventDefault();
+
+            if (activeIndex >= 0 && filteredOptions[activeIndex]) {
+              selectOption(filteredOptions[activeIndex]);
+            }
+          } else if (event.key === "Escape") {
+            setIsOpen(false);
+            setActiveIndex(-1);
+          }
+        }}
+      />
+
+      {isOpen && !disabled && (
+        <div
+          id={listId}
+          className="flight-autocomplete-dropdown"
+          role="listbox"
+          aria-label={ariaLabel}
+        >
+          {filteredOptions.length > 0 ? (
+            filteredOptions.map((option, index) => (
+              <button
+                key={option.id}
+                id={`${listId}-option-${index}`}
+                type="button"
+                role="option"
+                aria-selected={activeIndex === index}
+                className={
+                  activeIndex === index
+                    ? "flight-autocomplete-option is-active"
+                    : "flight-autocomplete-option"
+                }
+                onMouseDown={(event) => event.preventDefault()}
+                onMouseEnter={() => setActiveIndex(index)}
+                onClick={() => selectOption(option)}
+              >
+                <span>{option.label}</span>
+                {option.detail && (
+                  <small>{option.detail}</small>
+                )}
+              </button>
+            ))
+          ) : (
+            <div
+              className="flight-autocomplete-empty"
+              role="status"
+            >
+              {noResultsText}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 function FlightManagementPage({
   language,
 }: {
   language: DashboardLanguage;
 }) {
   const tr = language === "tr";
+  const flightOperationsStartedRef = useRef(false);
 
   const [options, setOptions] = useState<FlightOptions | null>(null);
   const [optionsLoading, setOptionsLoading] = useState(true);
   const [optionsError, setOptionsError] = useState("");
 
   const [flights, setFlights] = useState<FlightRow[]>([]);
+
+  const [summary, setSummary] = useState<FlightSummary>({
+    totalFlights: 0,
+    onTimeFlights: 0,
+    cancelledOrDelayedFlights: 0,
+  });
+
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState("");
 
@@ -272,11 +542,8 @@ function FlightManagementPage({
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
 
   const [page, setPage] = useState(1);
-  const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
 
   const [refreshKey, setRefreshKey] = useState(0);
@@ -284,100 +551,142 @@ function FlightManagementPage({
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<FlightFormState>(createEmptyForm());
+  const [timePickerOpen, setTimePickerOpen] = useState(false);
+  const [selectedTimeHour, setSelectedTimeHour] = useState<string | null>(null);
+  const dateInputRef = useRef<HTMLInputElement>(null);
+
+  // Recreate the legacy Flatpickr calendar when the form opens or language changes.
+  useEffect(() => {
+    if (!formOpen || !dateInputRef.current) return;
+
+    const maxPlanDate = new Date();
+    maxPlanDate.setDate(maxPlanDate.getDate() + 60);
+
+    const picker = flatpickr(dateInputRef.current, {
+      locale: tr ? Turkish : "default",
+      altInput: true,
+      altFormat: tr ? "d.m.Y" : "Y-m-d",
+      dateFormat: "Y-m-d",
+      defaultDate: form.departureDate,
+      minDate: "today",
+      maxDate: maxPlanDate,
+      disableMobile: true,
+      onChange: (_dates, dateString) => {
+        setForm((current) => ({
+          ...current,
+          departureDate: dateString,
+        }));
+      },
+    });
+
+    return () => picker.destroy();
+  }, [formOpen, language]);
+
   const [formSaving, setFormSaving] = useState(false);
   const [formLoading, setFormLoading] = useState(false);
   const [formError, setFormError] = useState("");
 
-  const [statusUpdatingId, setStatusUpdatingId] =
-    useState<string | null>(null);
+  const [statusUpdatingId, setStatusUpdatingId] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<{ kind: "delete" | "cancel"; flight: FlightRow } | null>(null);
+  const [actionBusy, setActionBusy] = useState(false);
 
   const [notice, setNotice] = useState("");
 
   const copy = {
     title: tr ? "Uçuş Yönetimi" : "Flight Management",
-    subtitle: tr
-      ? "Uçuş planlarını, durumlarını ve ekip atamalarını yönetin."
-      : "Manage flight schedules, statuses and crew assignments.",
-    addFlight: tr ? "Yeni Uçuş" : "Add Flight",
-    all: tr ? "Tüm Uçuşlar" : "All Flights",
+
+    all: tr ? "Tümü" : "All",
     active: tr ? "Aktif / Yaklaşan" : "Active / Upcoming",
     completed: tr ? "Tamamlanan" : "Completed",
-    search: tr ? "Uçuş no veya rota ara..." : "Search flight no or route...",
+
     status: tr ? "Tüm Durumlar" : "All Statuses",
-    dateFrom: tr ? "Başlangıç tarihi" : "From date",
-    dateTo: tr ? "Bitiş tarihi" : "To date",
-    flight: tr ? "Uçuş No" : "Flight",
-    airline: tr ? "Havayolu" : "Airline",
+
+    flight: tr ? "Uçuş No" : "Flight No",
     route: tr ? "Rota" : "Route",
     date: tr ? "Tarih / Saat" : "Date / Time",
     gate: tr ? "Kapı" : "Gate",
     pilot: tr ? "Pilot" : "Pilot",
-    crew: tr ? "Kabin Ekibi" : "Cabin Crew",
     actions: tr ? "İşlemler" : "Actions",
+
     noFlights: tr ? "Uçuş bulunamadı." : "No flights found.",
     loading: tr ? "Uçuşlar yükleniyor..." : "Loading flights...",
+
     previous: tr ? "Önceki" : "Previous",
     next: tr ? "Sonraki" : "Next",
     page: tr ? "Sayfa" : "Page",
     of: tr ? "/" : "of",
     total: tr ? "uçuş" : "flights",
-    createTitle: tr ? "Yeni Uçuş Oluştur" : "Create New Flight",
+
+    createTitle: tr ? "Uçuş Planla" : "Plan Flight",
     editTitle: tr ? "Uçuşu Düzenle" : "Edit Flight",
+
     flightNumber: tr ? "Sefer numarası" : "Flight number",
     selectAirline: tr ? "Havayolu seçin" : "Select airline",
     origin: tr ? "Kalkış havalimanı" : "Origin airport",
     destination: tr ? "Varış havalimanı" : "Destination airport",
-    departureDate: tr ? "Kalkış tarihi" : "Departure date",
-    departureTime: tr ? "Kalkış saati" : "Departure time",
+    departureDate: tr ? "Uçuş tarihi" : "Flight date",
+    departureTime: tr ? "Uçuş saati" : "Flight time",
     gateNumber: tr ? "Kapı numarası" : "Gate number",
-    selectPilot: tr ? "Pilot seçin" : "Select pilot",
+    selectPilot: tr ? "Sorumlu pilot" : "Select pilot",
+
     selectCrew: tr
-      ? "Kabin ekibini seçin (2–8 kişi)"
-      : "Select cabin crew (2–8 people)",
+      ? "Kabin ekibi (En az 2 - En fazla 8)"
+      : "Cabin crew (Min. 2 - Max. 8)",
+
     crewHint: tr
       ? "Birden fazla personel seçmek için Ctrl tuşunu kullanın."
       : "Hold Ctrl to select multiple crew members.",
-    save: tr ? "Kaydet" : "Save",
+
+    save: tr ? "Kaydı Tamamla" : "Complete Registration",
     update: tr ? "Değişiklikleri Kaydet" : "Save Changes",
-    cancel: tr ? "Vazgeç" : "Cancel",
+    cancel: tr ? "İptal" : "Cancel",
     saving: tr ? "Kaydediliyor..." : "Saving...",
     close: tr ? "Kapat" : "Close",
+
     edit: tr ? "Düzenle" : "Edit",
     changeStatus: tr ? "Durum" : "Status",
+
     optionsLoading: tr
       ? "Seçenekler yükleniyor..."
       : "Loading options...",
+
     crewCount: tr ? "seçili" : "selected",
+
     emptyRoute: tr
       ? "Bu kalkış noktası için tanımlı rota yok."
       : "No route is configured for this origin.",
+
     required: tr
       ? "Lütfen zorunlu alanları doldurun."
       : "Please complete all required fields.",
+
     crewValidation: tr
       ? "Kabin ekibi 2 ile 8 kişi arasında olmalıdır."
       : "Cabin crew must contain between 2 and 8 people.",
+
     saved: tr
       ? "Uçuş başarıyla kaydedildi."
       : "Flight saved successfully.",
+
     statusSaved: tr
       ? "Uçuş durumu güncellendi."
       : "Flight status updated.",
+
     cancelConfirmation: tr
       ? "Bu uçuşu iptal etmek istediğinize emin misiniz?"
       : "Are you sure you want to cancel this flight?",
-    noAirlines: tr
-      ? "Havayolu bulunamadı."
-      : "No airlines available.",
-    noAirports: tr
-      ? "Havalimanı bulunamadı."
-      : "No airports available.",
-    noPilots: tr
-      ? "Pilot bulunamadı."
-      : "No pilots available.",
+
     noCrew: tr
       ? "Kabin personeli bulunamadı."
       : "No cabin crew available.",
+    deleteTitle: tr ? "Uçuşu Sil" : "Delete Flight",
+    deleteConfirmation: tr ? "Bu uçuşu kalıcı olarak silmek istediğinize emin misiniz?" : "Are you sure you want to permanently delete this flight?",
+    cancelTitle: tr ? "Uçuşu İptal Et" : "Cancel Flight",
+    cancelFlight: tr ? "Uçuşu İptal Et" : "Cancel Flight",
+    delete: tr ? "Sil" : "Delete",
+    processing: tr ? "İşleniyor..." : "Processing...",
+    deleted: tr ? "Uçuş başarıyla silindi." : "Flight deleted successfully.",
+    locked: tr ? "Bu uçuş artık düzenlenemez veya silinemez." : "This flight can no longer be edited or deleted.",
   };
 
   // Load form options once.
@@ -391,7 +700,9 @@ function FlightManagementPage({
       try {
         const data = await flightApi<FlightOptions>(
           "/flights/options",
-          { signal: controller.signal },
+          {
+            signal: controller.signal,
+          },
         );
 
         setOptions(data);
@@ -428,26 +739,30 @@ function FlightManagementPage({
           operation,
         });
 
-        if (search.trim()) params.set("search", search.trim());
-        if (statusFilter) params.set("status", statusFilter);
-        if (dateFrom) params.set("dateFrom", dateFrom);
-        if (dateTo) params.set("dateTo", dateTo);
+        if (search.trim()) {
+          params.set("search", search.trim());
+        }
+
+        if (statusFilter) {
+          params.set("status", statusFilter);
+        }
 
         try {
           const data = await flightApi<FlightListResponse>(
             `/flights?${params.toString()}`,
-            { signal: controller.signal },
+            {
+              signal: controller.signal,
+            },
           );
 
           if (!controller.signal.aborted) {
             setFlights(data.flights);
-            setTotal(data.pagination.total);
+            setSummary(data.summary);
             setTotalPages(data.pagination.totalPages);
           }
         } catch (error) {
           if (!controller.signal.aborted) {
             setFlights([]);
-            setTotal(0);
             setTotalPages(0);
 
             setListError(
@@ -473,10 +788,44 @@ function FlightManagementPage({
     operation,
     search,
     statusFilter,
-    dateFrom,
-    dateTo,
     refreshKey,
   ]);
+
+    // Run legacy flight operations once after initial page data loads.
+  useEffect(() => {
+    if (
+      optionsLoading ||
+      loading ||
+      flightOperationsStartedRef.current
+    ) {
+      return;
+    }
+
+    flightOperationsStartedRef.current = true;
+
+    const now = new Date();
+
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+
+    const today = `${year}-${month}-${day}`;
+    const currentMinutes =
+      now.getHours() * 60 + now.getMinutes();
+
+    void flightApi("/flights/operations/run", {
+      method: "POST",
+      body: JSON.stringify({
+        today,
+        currentMinutes,
+      }),
+    }).catch((error) => {
+      console.error(
+        "Flight initialization operations failed:",
+        error,
+      );
+    });
+  }, [optionsLoading, loading]);
 
   function refreshFlights() {
     setRefreshKey((current) => current + 1);
@@ -532,7 +881,9 @@ function FlightManagementPage({
     }
   }
 
-  async function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleFormSubmit(
+    event: FormEvent<HTMLFormElement>,
+  ) {
     event.preventDefault();
     setFormError("");
 
@@ -586,12 +937,12 @@ function FlightManagementPage({
     flight: FlightRow,
     nextStatus: FlightStatus,
   ) {
-    if (nextStatus === flight.status || statusUpdatingId) return;
+    if (nextStatus === flight.status || statusUpdatingId) {
+      return;
+    }
 
-    if (
-      nextStatus === "CANCELLED" &&
-      !window.confirm(copy.cancelConfirmation)
-    ) {
+    if (nextStatus === "CANCELLED") {
+      setPendingAction({ kind: "cancel", flight });
       return;
     }
 
@@ -603,7 +954,9 @@ function FlightManagementPage({
         `/flights/${encodeURIComponent(flight.id)}/status`,
         {
           method: "PATCH",
-          body: JSON.stringify({ status: nextStatus }),
+          body: JSON.stringify({
+            status: nextStatus,
+          }),
         },
       );
 
@@ -618,6 +971,39 @@ function FlightManagementPage({
     }
   }
 
+  async function confirmPendingAction() {
+    if (!pendingAction || actionBusy) return;
+
+    const action = pendingAction;
+    setActionBusy(true);
+    setListError('');
+
+    try {
+      if (action.kind === 'delete') {
+        await flightApi('/flights/' + encodeURIComponent(action.flight.id), {
+          method: 'DELETE',
+        });
+      } else {
+        await flightApi('/flights/' + encodeURIComponent(action.flight.id) + '/status', {
+          method: 'PATCH',
+          body: JSON.stringify({ status: 'CANCELLED' }),
+        });
+      }
+
+      setPendingAction(null);
+      setNotice(action.kind === 'delete' ? copy.deleted : copy.statusSaved);
+
+      if (action.kind === 'delete' && flights.length === 1 && page > 1) {
+        setPage((current) => Math.max(1, current - 1));
+      } else {
+        refreshFlights();
+      }
+    } catch (error) {
+      setListError(error instanceof Error ? error.message : 'Unknown error');
+    } finally {
+      setActionBusy(false);
+    }
+  }
   const availableDestinations =
     options?.airports.filter((airport) =>
       options.routeDurations.some(
@@ -636,38 +1022,17 @@ function FlightManagementPage({
     options?.pilots.filter((person) =>
       isAtOrigin(person, form.originAirportId),
     ) ?? [];
-
-  function clearFilters() {
-    setSearch("");
-    setStatusFilter("");
-    setDateFrom("");
-    setDateTo("");
-    setOperation("all");
-    setPage(1);
-  }
+  const now = new Date();
+  const todayDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const isDepartureToday = form.departureDate === todayDate;
 
   return (
     <section className="flight-management">
-      <header className="flight-page-header">
-        <div>
-          <h1>{copy.title}</h1>
-          <p>{copy.subtitle}</p>
-        </div>
-
-        <button
-          type="button"
-          className="flight-primary-button"
-          onClick={openCreateForm}
-          disabled={optionsLoading || !options}
-        >
-          <i className="fa-solid fa-plus" />
-          {copy.addFlight}
-        </button>
-      </header>
 
       {notice && (
         <div className="flight-notice" role="status">
           <span>{notice}</span>
+
           <button
             type="button"
             aria-label={copy.close}
@@ -685,109 +1050,129 @@ function FlightManagementPage({
       )}
 
       {optionsLoading && (
-        <div className="flight-loading">{copy.optionsLoading}</div>
+        <div className="flight-loading">
+          {copy.optionsLoading}
+        </div>
       )}
 
+      {/* KPI cards */}
       <div className="flight-summary-row">
-  <div className="flight-summary-card">
-    <span>{tr ? "Toplam kayıt" : "Total records"}</span>
-    <strong>{total}</strong>
-  </div>
+        <div className="flight-summary-card">
+          <div>
+            <span>
+              {tr ? "Toplam Aktif Uçuş" : "Total Active Flights"}
+            </span>
+            <strong>{summary.totalFlights}</strong>
+          </div>
 
-  <div className="flight-summary-card">
-    <span>{tr ? "Bu sayfadaki uçuşlar" : "Flights on this page"}</span>
-    <strong>{flights.length}</strong>
-  </div>
+          <div
+            className="flight-summary-icon"
+            aria-hidden="true"
+          >
+            <i className="fa-solid fa-plane-departure" />
+          </div>
+        </div>
 
-  <div className="flight-summary-card">
-    <span>{tr ? "Sayfa" : "Page"}</span>
-    <strong>{totalPages === 0 ? 0 : page} / {totalPages}</strong>
-  </div>
-</div>
+        <div className="flight-summary-card">
+          <div>
+            <span>{tr ? "Zamanında" : "On Time"}</span>
+            <strong>{summary.onTimeFlights}</strong>
+          </div>
 
+          <div
+            className="flight-summary-icon"
+            aria-hidden="true"
+          >
+            <i className="fa-solid fa-check-circle" />
+          </div>
+        </div>
+
+        <div className="flight-summary-card">
+          <div>
+            <span>
+              {tr ? "İptal / Gecikme" : "Cancelled / Delayed"}
+            </span>
+            <strong>{summary.cancelledOrDelayedFlights}</strong>
+          </div>
+
+          <div
+            className="flight-summary-icon"
+            aria-hidden="true"
+          >
+            <i className="fa-solid fa-exclamation-triangle" />
+          </div>
+        </div>
+      </div>
+
+      {/* Flight management panel */}
       <div className="flight-management-panel">
-        <div className="flight-operation-tabs">
-          {(
-            [
-              ["all", copy.all],
-              ["active", copy.active],
-              ["completed", copy.completed],
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              className={operation === value ? "active" : ""}
-              onClick={() => {
-                setOperation(value);
+        {/* Legacy-style toolbar */}
+        <div className="flight-toolbar">
+          <div className="flight-toolbar-left">
+            <div className="flight-operation-tabs">
+              {(
+                [
+                  ["all", copy.all],
+                  ["active", copy.active],
+                  ["completed", copy.completed],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={operation === value ? "active" : ""}
+                  onClick={() => {
+                    setOperation(value);
+                    setPage(1);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <label className="flight-search-field">
+              <i className="fa-solid fa-magnifying-glass" />
+
+              <input
+                type="search"
+                value={search}
+                placeholder={
+                  tr ? "Uçuş no ara..." : "Search flight no..."
+                }
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                  setPage(1);
+                }}
+              />
+            </label>
+
+            <select
+              aria-label={copy.status}
+              value={statusFilter}
+              onChange={(event) => {
+                setStatusFilter(event.target.value);
                 setPage(1);
               }}
             >
-              {label}
-            </button>
-          ))}
-        </div>
+              <option value="">{copy.status}</option>
 
-        <div className="flight-filter-grid">
-          <label className="flight-search-field">
-            <i className="fa-solid fa-magnifying-glass" />
-            <input
-              type="search"
-              value={search}
-              placeholder={copy.search}
-              onChange={(event) => {
-                setSearch(event.target.value);
-                setPage(1);
-              }}
-            />
-          </label>
-
-          <select
-            aria-label={copy.status}
-            value={statusFilter}
-            onChange={(event) => {
-              setStatusFilter(event.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="">{copy.status}</option>
-            {STATUSES.map((status) => (
-              <option key={status} value={status}>
-                {getStatusLabel(status, language)}
-              </option>
-            ))}
-          </select>
-
-          <label className="flight-date-filter">
-            <span>{copy.dateFrom}</span>
-            <input
-              type="date"
-              value={dateFrom}
-              onChange={(event) => {
-                setDateFrom(event.target.value);
-                setPage(1);
-              }}
-            />
-          </label>
-
-          <label className="flight-date-filter">
-            <span>{copy.dateTo}</span>
-            <input
-              type="date"
-              value={dateTo}
-              onChange={(event) => {
-                setDateTo(event.target.value);
-                setPage(1);
-              }}
-            />
-          </label>
+              {STATUSES.map((status) => (
+                <option key={status} value={status}>
+                  {getStatusLabel(status, language)}
+                </option>
+              ))}
+            </select>
+          </div>
 
           <button
             type="button"
-            className="flight-clear-button"
-            onClick={clearFilters}
+            className="flight-primary-button flight-toolbar-add"
+            onClick={openCreateForm}
+            disabled={optionsLoading || !options}
           >
-            {tr ? "Filtreleri Temizle" : "Clear filters"}
+            <i className="fa-solid fa-paper-plane" />
+            {tr ? "Uçuş Ekle" : "Add Flight"}
           </button>
         </div>
 
@@ -797,18 +1182,17 @@ function FlightManagementPage({
           </div>
         )}
 
+        {/* Flight table */}
         <div className="flight-table-scroll">
           <table className="flight-management-table">
             <thead>
               <tr>
                 <th>{copy.flight}</th>
-                <th>{copy.airline}</th>
                 <th>{copy.route}</th>
                 <th>{copy.date}</th>
                 <th>{copy.gate}</th>
-                <th>{copy.pilot}</th>
-                <th>{copy.crew}</th>
                 <th>{copy.status}</th>
+                <th>{copy.pilot}</th>
                 <th>{copy.actions}</th>
               </tr>
             </thead>
@@ -816,13 +1200,19 @@ function FlightManagementPage({
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={9} className="flight-table-message">
+                  <td
+                    colSpan={7}
+                    className="flight-table-message"
+                  >
                     {copy.loading}
                   </td>
                 </tr>
               ) : flights.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="flight-table-message">
+                  <td
+                    colSpan={7}
+                    className="flight-table-message"
+                  >
                     {copy.noFlights}
                   </td>
                 </tr>
@@ -830,6 +1220,8 @@ function FlightManagementPage({
                 flights.map((flight) => {
                   const transitions =
                     STATUS_TRANSITIONS[flight.status] ?? [];
+                  const flightDeparture = new Date(flight.departureDate.slice(0, 10) + "T" + flight.departureTime + ":00").getTime();
+                  const canManageFlight = ["SCHEDULED", "DELAYED"].includes(flight.status) && Number.isFinite(flightDeparture) && flightDeparture > Date.now();
 
                   return (
                     <tr key={flight.id}>
@@ -838,8 +1230,6 @@ function FlightManagementPage({
                           {flight.flightNo}
                         </strong>
                       </td>
-
-                      <td>{flight.airlineName ?? "—"}</td>
 
                       <td>
                         <span className="flight-route-value">
@@ -855,18 +1245,14 @@ function FlightManagementPage({
                               language,
                             )}
                           </span>
+
                           <strong>{flight.departureTime}</strong>
                         </div>
                       </td>
 
-                      <td>{flight.gate ?? "—"}</td>
-
-                      <td>{flight.pilot?.name ?? "—"}</td>
-
                       <td>
-                        <span className="flight-crew-count">
-                          <i className="fa-solid fa-users" />
-                          {flight.crewCount}
+                        <span className="flight-gate-value">
+                          {flight.gate ?? "—"}
                         </span>
                       </td>
 
@@ -874,46 +1260,30 @@ function FlightManagementPage({
                         <span
                           className={`flight-status-badge status-${flight.status.toLowerCase()}`}
                         >
-                          {getStatusLabel(flight.status, language)}
+                          {getStatusLabel(
+                            flight.status,
+                            language,
+                          )}
                         </span>
                       </td>
 
                       <td>
+                        {flight.pilot?.name ?? "—"}
+                      </td>
+
+                      <td>
                         <div className="flight-row-actions">
-                          {["SCHEDULED", "DELAYED"].includes(
-                            flight.status,
-                          ) && (
-                            <button
-                              type="button"
-                              className="flight-edit-button"
-                              onClick={() => void openEditForm(flight.id)}
-                              disabled={formLoading}
-                              title={copy.edit}
-                            >
-                              <i className="fa-solid fa-pen" />
-                            </button>
-                          )}
-
+                          <button type="button" className="flight-edit-button" onClick={() => void openEditForm(flight.id)} disabled={!canManageFlight || formLoading} title={canManageFlight ? copy.edit : copy.locked} aria-label={`${copy.edit}: ${flight.flightNo}`}>
+                            <i className="fa-solid fa-pen" />
+                          </button>
+                          <button type="button" className="flight-delete-button" onClick={() => setPendingAction({ kind: "delete", flight })} disabled={!canManageFlight || actionBusy} title={canManageFlight ? copy.delete : copy.locked} aria-label={`${copy.delete}: ${flight.flightNo}`}>
+                            <i className="fa-solid fa-trash" />
+                          </button>
                           {transitions.length > 0 && (
-                            <select
-                              aria-label={`${copy.changeStatus}: ${flight.flightNo}`}
-                              value={flight.status}
-                              disabled={statusUpdatingId === flight.id}
-                              onChange={(event) => {
-                                void handleStatusChange(
-                                  flight,
-                                  event.target.value as FlightStatus,
-                                );
-                              }}
-                            >
-                              <option value={flight.status}>
-                                {getStatusLabel(flight.status, language)}
-                              </option>
-
+                            <select aria-label={`${copy.changeStatus}: ${flight.flightNo}`} value={flight.status} disabled={statusUpdatingId === flight.id || actionBusy} onChange={(event) => void handleStatusChange(flight, event.target.value as FlightStatus)}>
+                              <option value={flight.status}>{getStatusLabel(flight.status, language)}</option>
                               {transitions.map((status) => (
-                                <option key={status} value={status}>
-                                  {getStatusLabel(status, language)}
-                                </option>
+                                <option key={status} value={status}>{getStatusLabel(status, language)}</option>
                               ))}
                             </select>
                           )}
@@ -927,38 +1297,47 @@ function FlightManagementPage({
           </table>
         </div>
 
+        {/* Pagination */}
         <div className="flight-pagination">
-          <span>
-            {copy.page} {totalPages === 0 ? 0 : page} {copy.of}{" "}
-            {totalPages} · {total} {copy.total}
-          </span>
-
-          <div>
-            <button
-              type="button"
-              disabled={page <= 1 || loading}
-              onClick={() => setPage((current) => Math.max(1, current - 1))}
-            >
-              {copy.previous}
+          <div className="flight-pagination-controls">
+            <button type="button" disabled={page <= 1 || loading} onClick={() => setPage((current) => Math.max(1, current - 1))} aria-label={copy.previous}>
+              <i className="fa-solid fa-chevron-left" />
             </button>
 
-            <button
-              type="button"
-              disabled={page >= totalPages || loading}
-              onClick={() => setPage((current) => current + 1)}
-            >
-              {copy.next}
+            {getFlightPaginationItems(page, totalPages).map((item) =>
+              typeof item === "number" ? (
+                <button
+                  type="button"
+                  key={item}
+                  className={item === page ? "active" : ""}
+                  disabled={loading}
+                  onClick={() => setPage(item)}
+                  aria-current={item === page ? "page" : undefined}
+                >
+                  {item}
+                </button>
+              ) : (
+                <span key={item} className="flight-pagination-ellipsis">...</span>
+              ),
+            )}
+
+            <button type="button" disabled={page >= totalPages || loading} onClick={() => setPage((current) => Math.min(totalPages, current + 1))} aria-label={copy.next}>
+              <i className="fa-solid fa-chevron-right" />
             </button>
           </div>
         </div>
       </div>
 
+      {/* Create / Edit flight modal */}
       {formOpen && (
         <div
           className="flight-modal-backdrop"
           role="presentation"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget && !formSaving) {
+            if (
+              event.target === event.currentTarget &&
+              !formSaving
+            ) {
               setFormOpen(false);
             }
           }}
@@ -972,8 +1351,11 @@ function FlightManagementPage({
             <header className="flight-modal-header">
               <div>
                 <h2 id="flight-form-title">
-                  {editingId ? copy.editTitle : copy.createTitle}
+                  {editingId
+                    ? copy.editTitle
+                    : copy.createTitle}
                 </h2>
+
                 <p>
                   {tr
                     ? "Uçuş bilgilerini ve ekip atamasını tamamlayın."
@@ -991,119 +1373,274 @@ function FlightManagementPage({
               </button>
             </header>
 
-            <form onSubmit={handleFormSubmit}>
-              <div className="flight-form-grid">
-                <label>
-                  {copy.airline}
-                  <select
-                    required
-                    value={form.airlineId}
-                    onChange={(event) =>
-                      updateForm("airlineId", event.target.value)
-                    }
-                  >
-                    <option value="">{copy.selectAirline}</option>
-                    {options?.airlines.map((airline) => (
-                      <option key={airline.id} value={airline.id}>
-                        {airline.code} — {airline.name}
-                      </option>
-                    ))}
-                  </select>
+                        <form onSubmit={handleFormSubmit}>
+              {/* Flight definition */}
+              <div className="flight-modal-section">
+                <label className="flight-field-title">
+                  {tr ? "Uçuş Tanımlama" : "Flight Definition"}
                 </label>
 
+                <div className="flight-form-row">
+                  <label className="flight-airline-field">
+                    {tr ? "Havayolu" : "Airline"}
+
+                    <AutocompleteField
+                      value={form.airlineId}
+                      options={(options?.airlines ?? []).map((airline) => ({
+                        id: airline.id,
+                        label: `${airline.code} — ${airline.name}`,
+                        searchText: `${airline.code} ${airline.name}`,
+                      }))}
+                      placeholder={copy.selectAirline}
+                      ariaLabel={tr ? "Havayolu" : "Airline"}
+                      noResultsText={tr ? "Kayıt bulunamadı" : "No records found"}
+                      locale={tr ? "tr" : "en"}
+                      required
+                      onChange={(id) => updateForm("airlineId", id)}
+                    />
+                  </label>
+
+                  <label className="flight-number-field">
+                    {tr ? "Sefer No" : "Flight No"}
+
+                    <input
+                      type="number"
+                      min="1"
+                      max="9999"
+                      required
+                      value={form.flightNumber}
+                      onChange={(event) =>
+                        updateForm("flightNumber", event.target.value)
+                      }
+                      placeholder="1001"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              {/* Flight date */}
+              <div className="flight-modal-section">
                 <label>
-                  {copy.flightNumber}
+                  {tr ? "Uçuş Tarihi" : "Flight Date"}
+
                   <input
-                    type="number"
-                    min="1"
-                    max="9999"
+                    ref={dateInputRef}
+                    type="text"
+                    className="flight-date-input"
                     required
-                    value={form.flightNumber}
-                    onChange={(event) =>
-                      updateForm("flightNumber", event.target.value)
-                    }
-                    placeholder="1001"
+                    defaultValue={form.departureDate}
+                    placeholder={tr ? "Tarih Seçiniz" : "Select date"}
                   />
                 </label>
+              </div>
 
-                <label>
-                  {copy.origin}
-                  <select
-                    required
-                    value={form.originAirportId}
-                    onChange={(event) => {
-                      const nextOrigin = event.target.value;
+              {/* Route planning */}
+              <div className="flight-modal-section">
+                <label className="flight-field-title">
+                  {tr ? "Rota Planlama" : "Route Planning"}
+                </label>
 
+                <div className="flight-route-picker">
+                  <div className="flight-route-fields">
+                    <AutocompleteField
+                      value={form.originAirportId}
+                      options={(options?.airports ?? []).map((airport) => ({
+                        id: airport.id,
+                        label: `${airport.code} — ${airport.name}`,
+                        searchText: `${airport.code} ${airport.name} ${airport.city.name}`,
+                        detail: airport.city.name,
+                      }))}
+                      placeholder={copy.origin}
+                      ariaLabel={copy.origin}
+                      noResultsText={tr ? "Kayıt bulunamadı" : "No records found"}
+                      locale={tr ? "tr" : "en"}
+                      required
+                      onChange={(id) => {
+                        setForm((current) => ({
+                          ...current,
+                          originAirportId: id,
+                          destinationAirportId: "",
+                          pilotId: "",
+                          crewIds: [],
+                        }));
+                      }}
+                    />
+
+                    <AutocompleteField
+                      value={form.destinationAirportId}
+                      options={availableDestinations.map((airport) => ({
+                        id: airport.id,
+                        label: `${airport.code} — ${airport.name}`,
+                        searchText: `${airport.code} ${airport.name} ${airport.city.name}`,
+                        detail: airport.city.name,
+                      }))}
+                      placeholder={copy.destination}
+                      ariaLabel={copy.destination}
+                      noResultsText={tr ? "Kayıt bulunamadı" : "No records found"}
+                      locale={tr ? "tr" : "en"}
+                      required
+                      disabled={!form.originAirportId}
+                      onChange={(id) =>
+                        updateForm("destinationAirportId", id)
+                      }
+                    />
+                  </div>
+
+                  <button
+                    type="button"
+                    className="flight-route-swap"
+                    title={tr ? "Yönleri Değiştir" : "Swap Route"}
+                    aria-label={tr ? "Yönleri Değiştir" : "Swap Route"}
+                    disabled={
+                      !form.originAirportId ||
+                      !form.destinationAirportId ||
+                      !options?.routeDurations.some(
+                        (route) =>
+                          route.originAirportId === form.destinationAirportId &&
+                          route.destinationAirportId === form.originAirportId,
+                      )
+                    }
+                    onClick={() => {
                       setForm((current) => ({
                         ...current,
-                        originAirportId: nextOrigin,
-                        destinationAirportId: "",
+                        originAirportId: current.destinationAirportId,
+                        destinationAirportId: current.originAirportId,
                         pilotId: "",
                         crewIds: [],
                       }));
                     }}
                   >
-                    <option value="">{copy.origin}</option>
-                    {options?.airports.map((airport) => (
-                      <option key={airport.id} value={airport.id}>
-                        {airport.code} — {airport.name} ({airport.city.name})
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    <i className="fa-solid fa-right-left" />
+                  </button>
+                </div>
 
+                {form.originAirportId &&
+                  availableDestinations.length === 0 && (
+                    <small className="flight-form-hint">
+                      {copy.emptyRoute}
+                    </small>
+                  )}
+              </div>
+
+              {/* Time and gate */}
+              <div className="flight-form-row flight-time-gate-row">
                 <label>
-                  {copy.destination}
-                  <select
-                    required
-                    value={form.destinationAirportId}
-                    onChange={(event) =>
-                      updateForm("destinationAirportId", event.target.value)
-                    }
-                    disabled={!form.originAirportId}
-                  >
-                    <option value="">{copy.destination}</option>
-                    {availableDestinations.map((airport) => (
-                      <option key={airport.id} value={airport.id}>
-                        {airport.code} — {airport.name}
-                      </option>
-                    ))}
-                  </select>
+                  {tr ? "Uçuş Saati" : "Flight Time"}
 
-                  {form.originAirportId &&
-                    availableDestinations.length === 0 && (
-                      <small className="flight-form-hint">
-                        {copy.emptyRoute}
-                      </small>
+                                    <div className="flight-time-picker">
+                    <button
+                      type="button"
+                      className="flight-time-trigger"
+                      aria-haspopup="true"
+                      aria-expanded={timePickerOpen}
+                      onClick={() => {
+                        if (timePickerOpen) {
+                          setTimePickerOpen(false);
+                        } else {
+                          setSelectedTimeHour(
+                            form.departureTime
+                              ? form.departureTime.slice(0, 2)
+                              : null,
+                          );
+                          setTimePickerOpen(true);
+                        }
+                      }}
+                    >
+                      <span>
+                        {form.departureTime || "--:--"}
+                      </span>
+                      <i className="fa-regular fa-clock" aria-hidden="true" />
+                    </button>
+
+                    {timePickerOpen && (
+                      <div className="flight-time-picker-menu">
+                        <div
+                          className="time-column"
+                          role="group"
+                          aria-label={tr ? "Saat" : "Hours"}
+                        >
+                          {Array.from({ length: 24 }, (_, hour) => {
+                            const hourValue = String(hour).padStart(2, "0");
+                            const isPastHour =
+                              isDepartureToday && hour < now.getHours();
+
+                            return (
+                              <button
+                                key={hourValue}
+                                type="button"
+                                className={
+                                  isPastHour
+                                    ? "time-box disabled"
+                                    : selectedTimeHour === hourValue
+                                      ? "time-box selected"
+                                      : "time-box"
+                                }
+                                disabled={isPastHour}
+                                aria-pressed={selectedTimeHour === hourValue}
+                                onClick={() => setSelectedTimeHour(hourValue)}
+                              >
+                                {hourValue}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        <div
+                          className="time-column"
+                          role="group"
+                          aria-label={tr ? "Dakika" : "Minutes"}
+                        >
+                          {selectedTimeHour ? (
+                            Array.from({ length: 60 }, (_, minute) => {
+                              const minuteValue = String(minute).padStart(2, "0");
+                              const isPastMinute =
+                                isDepartureToday &&
+                                Number(selectedTimeHour) === now.getHours() &&
+                                minute <= now.getMinutes();
+
+                              const isSelectedMinute =
+                                form.departureTime ===
+                                `${selectedTimeHour}:${minuteValue}`;
+
+                              return (
+                                <button
+                                  key={minuteValue}
+                                  type="button"
+                                  className={
+                                    isPastMinute
+                                      ? "time-box disabled"
+                                      : isSelectedMinute
+                                        ? "time-box selected"
+                                        : "time-box"
+                                  }
+                                  disabled={isPastMinute}
+                                  aria-pressed={isSelectedMinute}
+                                  onClick={() => {
+                                    updateForm(
+                                      "departureTime",
+                                      `${selectedTimeHour}:${minuteValue}`,
+                                    );
+                                    setTimePickerOpen(false);
+                                  }}
+                                >
+                                  {minuteValue}
+                                </button>
+                              );
+                            })
+                          ) : (
+                            <div className="flight-time-picker-empty">
+                              {tr ? "Önce saat seçin" : "Select an hour"}
+                            </div>
+                          )}
+                        </div>
+                      </div>
                     )}
+                  </div>
                 </label>
 
                 <label>
-                  {copy.departureDate}
-                  <input
-                    type="date"
-                    required
-                    value={form.departureDate}
-                    onChange={(event) =>
-                      updateForm("departureDate", event.target.value)
-                    }
-                  />
-                </label>
+                  {tr ? "Kapı No" : "Gate No"}
 
-                <label>
-                  {copy.departureTime}
-                  <input
-                    type="time"
-                    required
-                    value={form.departureTime}
-                    onChange={(event) =>
-                      updateForm("departureTime", event.target.value)
-                    }
-                  />
-                </label>
-
-                <label>
-                  {copy.gateNumber}
                   <input
                     type="text"
                     required
@@ -1115,71 +1652,125 @@ function FlightManagementPage({
                     placeholder="A-01"
                   />
                 </label>
+              </div>
 
+              {/* Pilot */}
+              <div className="flight-modal-section">
                 <label>
-                  {copy.pilot}
-                  <select
-                    required
+                  {tr ? "Sorumlu Pilot" : "Responsible Pilot"}
+
+                  <AutocompleteField
                     value={form.pilotId}
-                    onChange={(event) =>
-                      updateForm("pilotId", event.target.value)
-                    }
+                    options={availablePilots.map((pilot) => ({
+                      id: pilot.id,
+                      label: pilot.name,
+                      searchText: `${pilot.name} ${pilot.currentAirport?.code ?? ""}`,
+                      detail: pilot.currentAirport?.code ?? undefined,
+                    }))}
+                    placeholder={copy.selectPilot}
+                    ariaLabel={tr ? "Sorumlu Pilot" : "Responsible Pilot"}
+                    noResultsText={tr ? "Kayıt bulunamadı" : "No records found"}
+                    locale={tr ? "tr" : "en"}
+                    required
                     disabled={!form.originAirportId}
-                  >
-                    <option value="">{copy.selectPilot}</option>
-                    {availablePilots.map((pilot) => (
-                      <option key={pilot.id} value={pilot.id}>
-                        {pilot.name}
-                        {pilot.currentAirport?.code
-                          ? ` · ${pilot.currentAirport.code}`
-                          : ""}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(id) => updateForm("pilotId", id)}
+                  />
                 </label>
               </div>
 
-              <label className="flight-crew-field">
-                {copy.selectCrew}
-                <select
-                  multiple
-                  size={5}
-                  value={form.crewIds}
-                  onChange={(event) => {
-                    const selected = Array.from(
-                      event.currentTarget.selectedOptions,
-                      (option) => option.value,
-                    );
+              {/* Cabin crew */}
+              <div className="flight-modal-section">
+                <label>
+                  {copy.selectCrew}
 
-                    if (selected.length <= 8) {
-                      updateForm("crewIds", selected);
-                    }
-                  }}
-                  disabled={!form.originAirportId}
-                >
-                  {availableCrew.map((person) => (
-                    <option key={person.id} value={person.id}>
-                      {person.name}
-                      {person.currentAirport?.code
-                        ? ` · ${person.currentAirport.code}`
-                        : ""}
-                      {" · "}
-                      {person.fatiguePoint} FP
-                    </option>
-                  ))}
-                </select>
+                                    <div
+                    className="flight-crew-list"
+                    role="group"
+                    aria-label={tr ? "Kabin ekibi" : "Cabin crew"}
+                  >
+                    {!form.originAirportId ? (
+                      <div className="flight-crew-empty">
+                        {tr
+                          ? "Önce kalkış havalimanını seçin."
+                          : "Select an origin airport first."}
+                      </div>
+                    ) : availableCrew.length === 0 ? (
+                      <div className="flight-crew-empty">
+                        {tr
+                          ? "Bu havalimanında uygun kabin personeli bulunamadı."
+                          : "No available cabin crew at this airport."}
+                      </div>
+                    ) : (
+                      availableCrew.map((person) => {
+                        const personId = String(person.id);
+                        const isSelected = form.crewIds.includes(personId);
+                        const limitReached =
+                          !isSelected && form.crewIds.length >= 8;
 
-                <small className="flight-form-hint">
-                  {copy.crewHint} {form.crewIds.length}/8 {copy.crewCount}
-                </small>
+                        return (
+                          <button
+                            key={person.id}
+                            type="button"
+                            className={
+                              isSelected ? "crew-item active" : "crew-item"
+                            }
+                            aria-pressed={isSelected}
+                            disabled={limitReached}
+                            onClick={() => {
+                              const nextCrewIds = isSelected
+                                ? form.crewIds.filter((id) => id !== personId)
+                                : [...form.crewIds, personId];
 
-                {form.originAirportId &&
-                  availableCrew.length === 0 && (
+                              if (nextCrewIds.length <= 8) {
+                                updateForm("crewIds", nextCrewIds);
+                              }
+                            }}
+                          >
+                            <span className="crew-item-content">
+                              <span className="crew-item-name">
+                                {person.name}
+                              </span>
+                              <span className="crew-item-meta">
+                                {person.currentAirport?.code
+                                  ? `${person.currentAirport.code} · `
+                                  : ""}
+                                {person.fatiguePoint} FP
+                              </span>
+                            </span>
+                            <span className="crew-item-indicator" aria-hidden="true">
+                              {isSelected ? "✓" : "+"}
+                            </span>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+
+                  <div className="flight-crew-count">
+                    <span>
+                      {tr ? "Seçilen kabin ekibi" : "Selected cabin crew"}
+                    </span>
+                    <strong>{form.crewIds.length}/8</strong>
+                  </div>
+                </label>
+
+                <div className="flight-crew-info">
+                  <small className="flight-form-hint">
+                    {tr ? "Seçilen:" : "Selected:"}{" "}
+                    <strong>{form.crewIds.length}</strong>
+                  </small>
+
+                  {form.originAirportId && availableCrew.length === 0 && (
                     <small className="flight-form-hint">
                       {copy.noCrew}
                     </small>
                   )}
-              </label>
+                </div>
+
+                <small className="flight-form-hint">
+                  {copy.crewHint}
+                </small>
+              </div>
 
               {formError && (
                 <div className="flight-error" role="alert">
@@ -1187,20 +1778,16 @@ function FlightManagementPage({
                 </div>
               )}
 
-              <footer className="flight-modal-footer">
-                <button
-                  type="button"
-                  className="flight-secondary-button"
-                  onClick={() => setFormOpen(false)}
-                  disabled={formSaving}
-                >
-                  {copy.cancel}
-                </button>
-
+              {/* Submit */}
+              <div className="flight-modal-submit">
                 <button
                   type="submit"
                   className="flight-primary-button"
-                  disabled={formSaving || formLoading || optionsLoading}
+                  disabled={
+                    formSaving ||
+                    formLoading ||
+                    optionsLoading
+                  }
                 >
                   {formSaving
                     ? copy.saving
@@ -1208,8 +1795,41 @@ function FlightManagementPage({
                       ? copy.update
                       : copy.save}
                 </button>
-              </footer>
+              </div>
             </form>
+          </section>
+        </div>
+      )}
+
+      {pendingAction && (
+        <div
+          className="flight-confirm-backdrop"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !actionBusy) {
+              setPendingAction(null);
+            }
+          }}
+        >
+          <section className="flight-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="flight-confirm-title">
+            <div className="flight-confirm-icon">
+              <i className={pendingAction.kind === "delete" ? "fa-solid fa-trash" : "fa-solid fa-ban"} />
+            </div>
+            <h2 id="flight-confirm-title">
+              {pendingAction.kind === "delete" ? copy.deleteTitle : copy.cancelTitle}
+            </h2>
+            <p>
+              {pendingAction.kind === "delete" ? copy.deleteConfirmation : copy.cancelConfirmation}
+              {" "}{pendingAction.flight.flightNo}
+            </p>
+            <div className="flight-confirm-actions">
+              <button type="button" className="flight-confirm-secondary" onClick={() => setPendingAction(null)} disabled={actionBusy}>
+                {copy.cancel}
+              </button>
+              <button type="button" className="flight-confirm-danger" onClick={() => void confirmPendingAction()} disabled={actionBusy}>
+                {actionBusy ? copy.processing : pendingAction.kind === "delete" ? copy.delete : copy.cancelFlight}
+              </button>
+            </div>
           </section>
         </div>
       )}
