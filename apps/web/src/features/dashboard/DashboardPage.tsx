@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import "./DashboardPage.css";
 import UserManagementPage from "./users/UserManagementPage";
 import FlightManagementPage from "../flights/FlightManagementPage";
+import PersonnelPlanningPage from "../personnel/PersonnelPlanningPage";
 
 import DashboardSidebar, {
   type DashboardLanguage,
@@ -318,6 +319,13 @@ function DashboardPage() {
       return;
     }
 
+    if (item === "personnel") {
+  if (!canManageUsers) return;
+
+  setActiveItem("personnel");
+  return;
+}
+
     if (item === "archive") {
       setActiveItem("archive");
       setShowArchived(true);
@@ -399,11 +407,13 @@ function DashboardPage() {
           onLogout={handleLogout}
         />
 
-        {activeItem === "users" ? (
-          <UserManagementPage language={language} />
-        ) : activeItem === "flights" ? (
-          <FlightManagementPage language={language} />
-        ) : (
+{activeItem === "users" ? (
+  <UserManagementPage language={language} />
+) : activeItem === "flights" ? (
+  <FlightManagementPage language={language} />
+) : activeItem === "personnel" ? (
+  <PersonnelPlanningPage language={language} />
+) : (
           <>
             {navigationNotice && (
               <div className="dashboard-notice" role="status">

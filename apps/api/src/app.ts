@@ -16,7 +16,7 @@ import adminUsersRouter from "./routes/admin-users.routes.js";
 import dashboardRouter from "./routes/dashboard.routes.js";
 import dashboardFlightsRouter from "./routes/dashboard-flights.routes.js";
 import flightsRouter from "./routes/flights.routes.js";
-
+import personnelRouter from "./routes/personnel.routes.js";
 import { requireSession } from "./middleware/session.middleware.js";
 import { requireRole } from "./middleware/require-role.middleware.js";
 
@@ -86,6 +86,14 @@ app.use(
   requireSession,
   requireRole("ADMIN"),
   adminUsersRouter,
+);
+
+// Personnel management: authenticated Admin users only.
+app.use(
+  "/personnel",
+  requireSession,
+  requireRole("ADMIN"),
+  personnelRouter,
 );
 
 // Flight management: authenticated Staff and Admin only.
