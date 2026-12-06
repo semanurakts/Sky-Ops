@@ -14,7 +14,8 @@
     "admin:verify": "tsx src/scripts/verify-admin-login.ts",
     "test:dashboard-auth": "tsx --test src/routes/dashboard.authorization.test.ts",
     "test:admin-users": "tsx --test src/routes/admin-users.routes.test.ts",
-    "test:flights": "tsx --test src/routes/flights.routes.test.ts"
+    "test:flights": "tsx --test src/routes/flights.routes.test.ts",
+    "test:personnel": "tsx --test src/routes/personnel.routes.test.ts"
   },
   "keywords": [],
   "author": "",

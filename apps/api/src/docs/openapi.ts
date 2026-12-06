@@ -29,6 +29,11 @@ const openApiDocument = {
       description:
         "Flight schedule management. Requires an authenticated ADMIN or STAFF session.",
     },
+    {
+  name: "Personnel",
+  description:
+    "Personnel planning and management. Requires an authenticated ADMIN session.",
+},
   ],
   components: {
     securitySchemes: {
@@ -728,9 +733,338 @@ const openApiDocument = {
         },
         required: ["status"],
       },
+
+      PersonnelGender: {
+        type: "object",
+        nullable: true,
+        properties: {
+          id: { type: "string" },
+          name: { type: "string" },
+          icon: { type: "string", nullable: true },
+        },
+      },
+      PersonnelManagementRecord: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          name: { type: "string" },
+          role: { type: "string", enum: ["Pilot", "Kabin Memuru"] },
+          genderId: { type: "string", nullable: true },
+          lastUpdate: { type: "string", format: "date-time", nullable: true },
+          flightHours: { type: "number" },
+          dailyFlightHours: { type: "number" },
+          fatiguePoint: { type: "number" },
+          status: { type: "string" },
+          risk: { type: "string", nullable: true },
+          currentLocation: { type: "string", nullable: true },
+          currentAirportId: { type: "string", nullable: true },
+          gender: { $ref: "#/components/schemas/PersonnelGender" },
+          currentAirport: {
+            type: "object",
+            nullable: true,
+            properties: {
+              id: { type: "string" },
+              code: { type: "string" },
+              name: { type: "string" },
+            },
+          },
+          _count: {
+            type: "object",
+            properties: {
+              pilotFlights: { type: "integer" },
+              crewAssignments: { type: "integer" },
+            },
+          },
+        },
+        required: [
+          "id", "name", "role", "genderId", "lastUpdate",
+          "flightHours", "dailyFlightHours", "fatiguePoint",
+          "status", "risk", "currentLocation", "currentAirportId",
+          "gender", "currentAirport", "_count",
+        ],
+      },
+      PersonnelListResponse: {
+        type: "object",
+        properties: {
+          personnel: {
+            type: "array",
+            items: { $ref: "#/components/schemas/PersonnelManagementRecord" },
+          },
+        },
+        required: ["personnel"],
+      },
+      PersonnelMutationResponse: {
+        type: "object",
+        properties: {
+          personnel: { $ref: "#/components/schemas/PersonnelManagementRecord" },
+        },
+        required: ["personnel"],
+      },
+      CreatePersonnelRequest: {
+        type: "object",
+        properties: {
+          name: { type: "string", minLength: 2, maxLength: 150 },
+          role: {
+            type: "string",
+            enum: ["Pilot", "Kabin Memuru"],
+          },
+          genderId: { type: "string", maxLength: 10 },
+        },
+        required: ["name", "role", "genderId"],
+      },
+      UpdatePersonnelRequest: {
+        type: "object",
+        properties: {
+          name: { type: "string", minLength: 2, maxLength: 150 },
+          role: {
+            type: "string",
+            enum: ["Pilot", "Kabin Memuru"],
+          },
+          genderId: { type: "string", maxLength: 10 },
+        },
+      },
+      PersonnelHistoryFlight: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          flightNo: { type: "string" },
+          route: { type: "string" },
+          departureDate: { type: "string", format: "date-time" },
+          departureTime: { type: "string" },
+          status: { type: "string" },
+          gate: { type: "string", nullable: true },
+          airline: {
+            type: "object",
+            nullable: true,
+            properties: {
+              code: { type: "string" },
+              name: { type: "string" },
+            },
+          },
+        },
+      },
+      PersonnelHistoryResponse: {
+        type: "object",
+        properties: {
+          flights: {
+            type: "array",
+            items: { $ref: "#/components/schemas/PersonnelHistoryFlight" },
+          },
+        },
+        required: ["flights"],
+      },
+      DeletePersonnelResponse: {
+        type: "object",
+        properties: {
+          deletedCount: { type: "integer" },
+          skippedCount: { type: "integer" },
+        },
+        required: ["deletedCount", "skippedCount"],
+      },
+
     },
   },
   paths: {
+        "/personnel": {
+      get: {
+        tags: ["Personnel"],
+        summary: "List all personnel",
+        description: "ADMIN access required. Returns personnel records with gender and current airport information.",
+        security: [{ sessionCookie: [] }],
+        responses: {
+          "200": {
+            description: "Personnel list",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/PersonnelListResponse",
+                },
+              },
+            },
+          },
+          "401": { description: "Authentication required" },
+          "403": { description: "ADMIN role required" },
+        },
+      },
+      post: {
+        tags: ["Personnel"],
+        summary: "Create personnel",
+        description: "Creates a personnel record. Requires ADMIN access and a trusted Origin header.",
+        security: [{ sessionCookie: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                $ref: "#/components/schemas/CreatePersonnelRequest",
+              },
+            },
+          },
+        },
+        responses: {
+          "201": {
+            description: "Personnel created",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/PersonnelMutationResponse",
+                },
+              },
+            },
+          },
+          "400": { description: "Invalid name, role or gender" },
+          "401": { description: "Authentication required" },
+          "403": { description: "ADMIN role or trusted Origin required" },
+          "409": { description: "Duplicate personnel record" },
+        },
+      },
+      delete: {
+        tags: ["Personnel"],
+        summary: "Delete all eligible personnel",
+        description: "Deletes only personnel without flight assignments or linked user accounts. Returns the number deleted and skipped. Requires ADMIN access and a trusted Origin header.",
+        security: [{ sessionCookie: [] }],
+        responses: {
+          "200": {
+            description: "Bulk deletion result",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/DeletePersonnelResponse",
+                },
+              },
+            },
+          },
+          "401": { description: "Authentication required" },
+          "403": { description: "ADMIN role or trusted Origin required" },
+        },
+      },
+    },
+    "/personnel/{id}": {
+      get: {
+        tags: ["Personnel"],
+        summary: "Get personnel details",
+        security: [{ sessionCookie: [] }],
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "string", maxLength: 20 },
+          },
+        ],
+        responses: {
+          "200": {
+            description: "Personnel details",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/PersonnelMutationResponse",
+                },
+              },
+            },
+          },
+          "400": { description: "Invalid personnel ID" },
+          "401": { description: "Authentication required" },
+          "403": { description: "ADMIN role required" },
+          "404": { description: "Personnel not found" },
+        },
+      },
+      patch: {
+        tags: ["Personnel"],
+        summary: "Update personnel",
+        description: "Updates personnel information. Role changes are rejected when the person has flight assignments. Requires a trusted Origin header.",
+        security: [{ sessionCookie: [] }],
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "string", maxLength: 20 },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                $ref: "#/components/schemas/UpdatePersonnelRequest",
+              },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description: "Personnel updated",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/PersonnelMutationResponse",
+                },
+              },
+            },
+          },
+          "400": { description: "Invalid input or empty update" },
+          "401": { description: "Authentication required" },
+          "403": { description: "ADMIN role or trusted Origin required" },
+          "404": { description: "Personnel not found" },
+          "409": { description: "Personnel role cannot be changed while assigned to flights" },
+        },
+      },
+      delete: {
+        tags: ["Personnel"],
+        summary: "Delete personnel",
+        description: "Personnel with flight assignments or linked user accounts cannot be deleted. Requires a trusted Origin header.",
+        security: [{ sessionCookie: [] }],
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "string", maxLength: 20 },
+          },
+        ],
+        responses: {
+          "204": { description: "Personnel deleted" },
+          "400": { description: "Invalid personnel ID" },
+          "401": { description: "Authentication required" },
+          "403": { description: "ADMIN role or trusted Origin required" },
+          "404": { description: "Personnel not found" },
+          "409": { description: "Personnel is assigned to flights or linked to a user account" },
+        },
+      },
+    },
+    "/personnel/{id}/history": {
+      get: {
+        tags: ["Personnel"],
+        summary: "Get recent personnel flight history",
+        description: "Returns the five most recent flights involving the selected personnel.",
+        security: [{ sessionCookie: [] }],
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "string", maxLength: 20 },
+          },
+        ],
+        responses: {
+          "200": {
+            description: "Recent personnel flights",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/PersonnelHistoryResponse",
+                },
+              },
+            },
+          },
+          "400": { description: "Invalid personnel ID" },
+          "401": { description: "Authentication required" },
+          "403": { description: "ADMIN role required" },
+          "404": { description: "Personnel not found" },
+        },
+      },
+    },
     "/health": {
       get: {
         tags: ["Health"],

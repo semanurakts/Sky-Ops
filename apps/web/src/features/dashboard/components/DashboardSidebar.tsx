@@ -79,7 +79,11 @@ function DashboardSidebar({
       <nav aria-label="Main navigation">
         <ul className="dashboard-nav-links">
           {navigation
-  .filter((item) => item.id !== "users" || canManageUsers)
+  .filter(
+  (item) =>
+    (item.id !== "users" && item.id !== "personnel") ||
+    canManageUsers
+)
   .map((item) => (
             <li key={item.id}>
               <button
