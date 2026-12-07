@@ -83,7 +83,8 @@ function DashboardSidebar({
   (item) =>
     (item.id !== "users" &&
       item.id !== "personnel" &&
-      item.id !== "reports") ||
+      item.id !== "reports" &&
+      item.id !== "archive") ||
     canManageUsers
 )
   .map((item) => (

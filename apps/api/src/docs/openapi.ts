@@ -39,6 +39,11 @@ const openApiDocument = {
       description:
         "Operational reports. Requires an authenticated ADMIN session.",
     },
+    {
+  name: "Archive",
+  description:
+    "Read-only archived flight records. Requires an authenticated ADMIN session.",
+},
   ],
   components: {
     securitySchemes: {
@@ -925,7 +930,73 @@ flightPerformance: {
           "topRoutes",
         ],
       },
+      ArchiveFlight: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          flightNo: { type: "string" },
+          route: { type: "string" },
+          departureDate: { type: "string", format: "date" },
+          departureTime: {
+            type: "string",
+            pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+          },
+          status: {
+            type: "string",
+            enum: ["ARRIVED", "CANCELLED"],
+          },
+          pilot: {
+            type: "object",
+            nullable: true,
+            properties: {
+              id: { type: "string" },
+              name: { type: "string" },
+            },
+            required: ["id", "name"],
+          },
+        },
+        required: [
+          "id",
+          "flightNo",
+          "route",
+          "departureDate",
+          "departureTime",
+          "status",
+          "pilot",
+        ],
+      },
 
+      ArchiveListResponse: {
+        type: "object",
+        properties: {
+          flights: {
+            type: "array",
+            items: {
+              $ref: "#/components/schemas/ArchiveFlight",
+            },
+          },
+          pagination: {
+            type: "object",
+            properties: {
+              page: { type: "integer" },
+              pageSize: { type: "integer", example: 15 },
+              total: { type: "integer" },
+              totalPages: { type: "integer" },
+              hasNext: { type: "boolean" },
+              hasPrevious: { type: "boolean" },
+            },
+            required: [
+              "page",
+              "pageSize",
+              "total",
+              "totalPages",
+              "hasNext",
+              "hasPrevious",
+            ],
+          },
+        },
+        required: ["flights", "pagination"],
+      },
     },
   },
   paths: {
@@ -1126,6 +1197,54 @@ flightPerformance: {
           "401": { description: "Authentication required" },
           "403": { description: "ADMIN role required" },
           "404": { description: "Personnel not found" },
+        },
+      },
+    },
+        "/archive": {
+      get: {
+        tags: ["Archive"],
+        summary: "List archived flights",
+        description:
+          "Returns read-only ARRIVED and CANCELLED flights with a departure date more than 30 days before the current UTC date. Results are sorted newest first, paginated at 15 records per page, and can be searched by flight number or route. Requires an authenticated ADMIN session.",
+        security: [{ sessionCookie: [] }],
+        parameters: [
+          {
+            name: "page",
+            in: "query",
+            required: false,
+            schema: {
+              type: "integer",
+              minimum: 1,
+              default: 1,
+            },
+            description: "Page number; page size is fixed at 15.",
+          },
+          {
+            name: "search",
+            in: "query",
+            required: false,
+            schema: {
+              type: "string",
+              maxLength: 100,
+            },
+            description: "Case-insensitive search in flight number and route.",
+          },
+        ],
+        responses: {
+          "200": {
+            description: "Paginated archived flight records",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/ArchiveListResponse",
+                },
+              },
+            },
+          },
+          "400": { description: "Invalid page number or search text" },
+          "401": { description: "Authentication required" },
+          "403": { description: "ADMIN role required" },
+          "500": { description: "Internal server error" },
         },
       },
     },
