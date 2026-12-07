@@ -4,6 +4,7 @@ import "./DashboardPage.css";
 import UserManagementPage from "./users/UserManagementPage";
 import FlightManagementPage from "../flights/FlightManagementPage";
 import PersonnelPlanningPage from "../personnel/PersonnelPlanningPage";
+import FlightArchivePage from "../archive/FlightArchivePage";
 
 import DashboardSidebar, {
   type DashboardLanguage,
@@ -335,17 +336,14 @@ if (item === "reports") {
 }
 
     if (item === "archive") {
-      setActiveItem("archive");
-      setShowArchived(true);
-      setPage(1);
+  if (!canManageUsers) return;
 
-      document.getElementById("dashboard-flights")?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
+  setActiveItem("archive");
+  setShowArchived(false);
+  setPage(1);
 
-      return;
-    }
+  return;
+}
 
     if (item === "users") {
       if (!canManageUsers) return;
@@ -431,8 +429,10 @@ if (item === "reports") {
   >
     <ReportsPage language={language} />
   </Suspense>
+) : activeItem === "archive" ? (
+  <FlightArchivePage language={language} />
 ) : (
-          <>
+  <>
             {navigationNotice && (
               <div className="dashboard-notice" role="status">
                 {navigationNotice}

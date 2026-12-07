@@ -20,6 +20,7 @@ import personnelRouter from "./routes/personnel.routes.js";
 import { requireSession } from "./middleware/session.middleware.js";
 import { requireRole } from "./middleware/require-role.middleware.js";
 import reportsRouter from "./routes/reports.routes.js";
+import archiveRouter from "./routes/archive.routes.js";
 
 const app = express();
 
@@ -103,6 +104,14 @@ app.use(
   requireSession,
   requireRole("ADMIN"),
   reportsRouter,
+);
+
+// Flight archive: authenticated Admin users only.
+app.use(
+  "/archive",
+  requireSession,
+  requireRole("ADMIN"),
+  archiveRouter,
 );
 
 // Flight management: authenticated Staff and Admin only.
