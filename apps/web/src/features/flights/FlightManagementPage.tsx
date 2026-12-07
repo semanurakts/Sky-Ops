@@ -521,6 +521,37 @@ function FlightManagementPage({
 }) {
   const tr = language === "tr";
   const flightOperationsStartedRef = useRef(false);
+  const [clock, setClock] = useState({
+  today: "",
+  hours: 0,
+  minutes: 0,
+  timestamp: 0,
+});
+
+useEffect(() => {
+  const updateClock = () => {
+    const current = new Date();
+
+    const year = current.getFullYear();
+    const month = String(current.getMonth() + 1).padStart(2, "0");
+    const day = String(current.getDate()).padStart(2, "0");
+
+    setClock({
+      today: `${year}-${month}-${day}`,
+      hours: current.getHours(),
+      minutes: current.getMinutes(),
+      timestamp: current.getTime(),
+    });
+  };
+
+  const initialUpdate = window.setTimeout(updateClock, 0);
+  const interval = window.setInterval(updateClock, 60_000);
+
+  return () => {
+    window.clearTimeout(initialUpdate);
+    window.clearInterval(interval);
+  };
+}, []);
 
   const [options, setOptions] = useState<FlightOptions | null>(null);
   const [optionsLoading, setOptionsLoading] = useState(true);
@@ -556,31 +587,30 @@ function FlightManagementPage({
   const dateInputRef = useRef<HTMLInputElement>(null);
 
   // Recreate the legacy Flatpickr calendar when the form opens or language changes.
-  useEffect(() => {
-    if (!formOpen || !dateInputRef.current) return;
+useEffect(() => {
+  if (!formOpen || !dateInputRef.current) return;
 
-    const maxPlanDate = new Date();
-    maxPlanDate.setDate(maxPlanDate.getDate() + 60);
+  const maxPlanDate = new Date();
+  maxPlanDate.setDate(maxPlanDate.getDate() + 60);
 
-    const picker = flatpickr(dateInputRef.current, {
-      locale: tr ? Turkish : "default",
-      altInput: true,
-      altFormat: tr ? "d.m.Y" : "Y-m-d",
-      dateFormat: "Y-m-d",
-      defaultDate: form.departureDate,
-      minDate: "today",
-      maxDate: maxPlanDate,
-      disableMobile: true,
-      onChange: (_dates, dateString) => {
-        setForm((current) => ({
-          ...current,
-          departureDate: dateString,
-        }));
-      },
-    });
+  const picker = flatpickr(dateInputRef.current, {
+    locale: language === "tr" ? Turkish : "default",
+    altInput: true,
+    altFormat: language === "tr" ? "d.m.Y" : "Y-m-d",
+    dateFormat: "Y-m-d",
+    minDate: "today",
+    maxDate: maxPlanDate,
+    disableMobile: true,
+    onChange: (_dates, dateString) => {
+      setForm((current) => ({
+        ...current,
+        departureDate: dateString,
+      }));
+    },
+  });
 
-    return () => picker.destroy();
-  }, [formOpen, language]);
+  return () => picker.destroy();
+}, [formOpen, language]);
 
   const [formSaving, setFormSaving] = useState(false);
   const [formLoading, setFormLoading] = useState(false);
@@ -811,7 +841,7 @@ function FlightManagementPage({
 
     const today = `${year}-${month}-${day}`;
     const currentMinutes =
-      now.getHours() * 60 + now.getMinutes();
+      clock.hours * 60 + clock.minutes;
 
     void flightApi("/flights/operations/run", {
       method: "POST",
@@ -825,7 +855,13 @@ function FlightManagementPage({
         error,
       );
     });
-  }, [optionsLoading, loading]);
+  }, [
+  optionsLoading,
+  loading,
+  clock.today,
+  clock.hours,
+  clock.minutes,
+]);
 
   function refreshFlights() {
     setRefreshKey((current) => current + 1);
@@ -1022,9 +1058,9 @@ function FlightManagementPage({
     options?.pilots.filter((person) =>
       isAtOrigin(person, form.originAirportId),
     ) ?? [];
-  const now = new Date();
-  const todayDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-  const isDepartureToday = form.departureDate === todayDate;
+const todayDate = clock.today;
+const isDepartureToday =
+  todayDate !== "" && form.departureDate === todayDate;
 
   return (
     <section className="flight-management">
@@ -1221,7 +1257,11 @@ function FlightManagementPage({
                   const transitions =
                     STATUS_TRANSITIONS[flight.status] ?? [];
                   const flightDeparture = new Date(flight.departureDate.slice(0, 10) + "T" + flight.departureTime + ":00").getTime();
-                  const canManageFlight = ["SCHEDULED", "DELAYED"].includes(flight.status) && Number.isFinite(flightDeparture) && flightDeparture > Date.now();
+                  const canManageFlight =
+  ["SCHEDULED", "DELAYED"].includes(flight.status) &&
+  Number.isFinite(flightDeparture) &&
+  clock.timestamp > 0 &&
+  flightDeparture > clock.timestamp;
 
                   return (
                     <tr key={flight.id}>
@@ -1562,7 +1602,7 @@ function FlightManagementPage({
                           {Array.from({ length: 24 }, (_, hour) => {
                             const hourValue = String(hour).padStart(2, "0");
                             const isPastHour =
-                              isDepartureToday && hour < now.getHours();
+                              isDepartureToday && hour < clock.hours;
 
                             return (
                               <button
@@ -1595,8 +1635,8 @@ function FlightManagementPage({
                               const minuteValue = String(minute).padStart(2, "0");
                               const isPastMinute =
                                 isDepartureToday &&
-                                Number(selectedTimeHour) === now.getHours() &&
-                                minute <= now.getMinutes();
+                                Number(selectedTimeHour) === clock.hours &&
+                                minute <= clock.minutes;
 
                               const isSelectedMinute =
                                 form.departureTime ===

@@ -20,6 +20,7 @@ let server: ReturnType<typeof app.listen> | undefined;
 
 let adminId = "";
 let adminCookie = "";
+let baselineActiveAdminCount = 0;
 let staffCookie = "";
 let passengerCookie = "";
 let roleTargetId = "";
@@ -153,6 +154,13 @@ async function assertOneSuccessAndOneSafeRejection(
 
 
 before(async () => {
+  baselineActiveAdminCount = await prisma.user.count({
+    where: {
+      role: "ADMIN",
+      isActive: true,
+    },
+  });
+
   const admin = await createTestUser("ADMIN");
   adminId = admin.id;
   adminCookie = admin.cookie;
@@ -544,15 +552,21 @@ test("Concurrent administrator role changes cannot demote every active administr
     },
   });
 
-  assert.equal(activeAdminCount, 1);
+  assert.ok(
+  activeAdminCount >= baselineActiveAdminCount + 1,
+  `At least one test administrator must remain active. Baseline: ${baselineActiveAdminCount}, actual: ${activeAdminCount}`,
+);
 });
 
 test("Concurrent administrator deactivations cannot deactivate every active administrator", async () => {
-  const survivingAdmin = await prisma.user.findFirst({
-    where: {
-      role: "ADMIN",
-      isActive: true,
+const survivingAdmin = await prisma.user.findFirst({
+  where: {
+    id: {
+      in: createdUserIds,
     },
+    role: "ADMIN",
+    isActive: true,
+  },
     select: {
       id: true,
     },
@@ -596,5 +610,8 @@ test("Concurrent administrator deactivations cannot deactivate every active admi
     },
   });
 
-  assert.equal(activeAdminCount, 1);
+  assert.ok(
+  activeAdminCount >= baselineActiveAdminCount + 1,
+  `At least one test administrator must remain active. Baseline: ${baselineActiveAdminCount}, actual: ${activeAdminCount}`,
+);
 });
