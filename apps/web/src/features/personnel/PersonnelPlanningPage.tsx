@@ -239,18 +239,15 @@ function AutocompleteField({
     (option) => option.code === selectedCode,
   );
 
-  const [inputValue, setInputValue] = useState(
-    selectedOption?.label ?? "",
-  );
+  const [inputValue, setInputValue] = useState("");
+const [isEditing, setIsEditing] = useState(false);
 
-  const [isOpen, setIsOpen] = useState(false);
-  const [activeIndex, setActiveIndex] = useState(-1);
+const displayedValue = isEditing
+  ? inputValue
+  : selectedOption?.label ?? "";
 
-  useEffect(() => {
-    if (selectedOption) {
-      setInputValue(selectedOption.label);
-    }
-  }, [selectedOption?.code, selectedOption?.label]);
+const [isOpen, setIsOpen] = useState(false);
+const [activeIndex, setActiveIndex] = useState(-1);
 
   const filteredOptions = options.filter((option) => {
     const term = inputValue
@@ -265,19 +262,21 @@ function AutocompleteField({
     );
   });
 
-  function handleChange(value: string) {
-    setInputValue(value);
-    onSelect("");
-    setActiveIndex(-1);
-    setIsOpen(true);
-  }
+function handleChange(value: string) {
+  setInputValue(value);
+  setIsEditing(true);
+  onSelect("");
+  setActiveIndex(-1);
+  setIsOpen(true);
+}
 
-  function chooseOption(option: AutocompleteOption) {
-    setInputValue(option.label);
-    onSelect(option.code);
-    setIsOpen(false);
-    setActiveIndex(-1);
-  }
+function chooseOption(option: AutocompleteOption) {
+  setInputValue(option.label);
+  setIsEditing(false);
+  onSelect(option.code);
+  setIsOpen(false);
+  setActiveIndex(-1);
+}
 
   function handleKeyDown(
     event: KeyboardEvent<HTMLInputElement>,
@@ -328,7 +327,7 @@ function AutocompleteField({
         <input
           id={id}
           type="text"
-          value={inputValue}
+          value={displayedValue}
           placeholder={placeholder}
           autoComplete="off"
           aria-expanded={isOpen}
@@ -561,20 +560,49 @@ function PersonnelPlanningPage({
     },
   ];
 
-  /* -------------------------------------------------
-     LOAD PERSONNEL
-  ------------------------------------------------- */
+ /* -------------------------------------------------
+   LOAD PERSONNEL
+------------------------------------------------- */
 
-  const loadPersonnel = useCallback(async () => {
-    setLoading(true);
-    setLoadError("");
+const fetchPersonnel = useCallback(async (): Promise<Personnel[]> => {
+  const result = await apiRequest<PersonnelListResponse>("");
 
-    try {
-      const result =
-        await apiRequest<PersonnelListResponse>("");
+  return result.personnel;
+}, []);
 
-      setPersonnel(result.personnel);
-    } catch (error) {
+const loadPersonnel = useCallback(async () => {
+  setLoading(true);
+  setLoadError("");
+
+  try {
+    const result = await fetchPersonnel();
+    setPersonnel(result);
+  } catch (error) {
+    setLoadError(
+      error instanceof Error
+        ? error.message
+        : tr
+          ? "Personel listesi yüklenemedi."
+          : "Could not load personnel.",
+    );
+  } finally {
+    setLoading(false);
+  }
+}, [fetchPersonnel, tr]);
+
+useEffect(() => {
+  let cancelled = false;
+
+  fetchPersonnel()
+    .then((result) => {
+      if (cancelled) return;
+
+      setPersonnel(result);
+      setLoadError("");
+    })
+    .catch((error: unknown) => {
+      if (cancelled) return;
+
       setLoadError(
         error instanceof Error
           ? error.message
@@ -582,14 +610,17 @@ function PersonnelPlanningPage({
             ? "Personel listesi yüklenemedi."
             : "Could not load personnel.",
       );
-    } finally {
-      setLoading(false);
-    }
-  }, [tr]);
+    })
+    .finally(() => {
+      if (!cancelled) {
+        setLoading(false);
+      }
+    });
 
-  useEffect(() => {
-    void loadPersonnel();
-  }, [loadPersonnel]);
+  return () => {
+    cancelled = true;
+  };
+}, [fetchPersonnel, tr]);
 
   /* -------------------------------------------------
      SEARCH / FILTER / PAGINATION

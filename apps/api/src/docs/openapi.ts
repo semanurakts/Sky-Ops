@@ -34,6 +34,11 @@ const openApiDocument = {
   description:
     "Personnel planning and management. Requires an authenticated ADMIN session.",
 },
+    {
+      name: "Reports",
+      description:
+        "Operational reports. Requires an authenticated ADMIN session.",
+    },
   ],
   components: {
     securitySchemes: {
@@ -861,6 +866,65 @@ const openApiDocument = {
         },
         required: ["deletedCount", "skippedCount"],
       },
+            ReportsSummaryResponse: {
+        type: "object",
+        properties: {
+          generatedAt: {
+            type: "string",
+            format: "date-time",
+          },
+flightPerformance: {
+  type: "object",
+  properties: {
+    arrived: { type: "integer" },
+    ongoing: { type: "integer" },
+    delayed: { type: "integer" },
+    cancelled: { type: "integer" },
+    total: { type: "integer" },
+  },
+  required: [
+    "arrived",
+    "ongoing",
+    "delayed",
+    "cancelled",
+    "total",
+  ],
+},
+          personnelFatigue: {
+            type: "object",
+            properties: {
+              rested: { type: "integer" },
+              warning: { type: "integer" },
+              critical: { type: "integer" },
+              total: { type: "integer" },
+            },
+            required: [
+              "rested",
+              "warning",
+              "critical",
+              "total",
+            ],
+          },
+          topRoutes: {
+            type: "array",
+            maxItems: 5,
+            items: {
+              type: "object",
+              properties: {
+                route: { type: "string" },
+                count: { type: "integer" },
+              },
+              required: ["route", "count"],
+            },
+          },
+        },
+        required: [
+          "generatedAt",
+          "flightPerformance",
+          "personnelFatigue",
+          "topRoutes",
+        ],
+      },
 
     },
   },
@@ -1062,6 +1126,36 @@ const openApiDocument = {
           "401": { description: "Authentication required" },
           "403": { description: "ADMIN role required" },
           "404": { description: "Personnel not found" },
+        },
+      },
+    },
+        "/reports/summary": {
+      get: {
+        tags: ["Reports"],
+        summary: "Get operational report summary",
+        description:
+          "Returns flight performance, personnel fatigue distribution and the five most frequently flown routes. Requires ADMIN access.",
+        security: [{ sessionCookie: [] }],
+        responses: {
+          "200": {
+            description: "Operational report summary",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/ReportsSummaryResponse",
+                },
+              },
+            },
+          },
+          "401": {
+            description: "Authentication required",
+          },
+          "403": {
+            description: "ADMIN role required",
+          },
+          "500": {
+            description: "Internal server error",
+          },
         },
       },
     },

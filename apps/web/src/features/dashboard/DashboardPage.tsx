@@ -1,5 +1,5 @@
 import { useAuth } from "../auth/useAuth";
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import "./DashboardPage.css";
 import UserManagementPage from "./users/UserManagementPage";
 import FlightManagementPage from "../flights/FlightManagementPage";
@@ -25,6 +25,8 @@ import type {
   DashboardTraffic,
   DashboardFlight,
 } from "./types/dashboard.types";
+
+const ReportsPage = lazy(() => import("../reports/ReportsPage"));
 
 interface PaginationInfo {
   page: number;
@@ -326,6 +328,12 @@ function DashboardPage() {
   return;
 }
 
+if (item === "reports") {
+  if (!canManageUsers) return;
+  setActiveItem("reports");
+  return;
+}
+
     if (item === "archive") {
       setActiveItem("archive");
       setShowArchived(true);
@@ -413,6 +421,16 @@ function DashboardPage() {
   <FlightManagementPage language={language} />
 ) : activeItem === "personnel" ? (
   <PersonnelPlanningPage language={language} />
+  ) : activeItem === "reports" ? (
+  <Suspense
+    fallback={
+      <div className="reports-loading">
+        {language === "tr" ? "Raporlar yükleniyor..." : "Loading reports..."}
+      </div>
+    }
+  >
+    <ReportsPage language={language} />
+  </Suspense>
 ) : (
           <>
             {navigationNotice && (
