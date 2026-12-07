@@ -377,8 +377,8 @@ function FlightArchivePage({
           </table>
         </div>
 
-        <div className="archive-pagination">
-  <div className="archive-pagination-controls">
+        <div className="dashboard-pagination">
+  <div className="dashboard-pagination-controls">
     <button
       type="button"
       disabled={!pagination.hasPrevious || loading}
@@ -403,7 +403,7 @@ function FlightArchivePage({
       ) : (
         <span
           key={item}
-          className="archive-pagination-ellipsis"
+          className="dashboard-pagination-ellipsis"
         >
           ...
         </span>

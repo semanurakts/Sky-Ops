@@ -2,7 +2,6 @@ import { useAuth } from "../auth/useAuth";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import "./DashboardPage.css";
 import UserManagementPage from "./users/UserManagementPage";
-import FlightManagementPage from "../flights/FlightManagementPage";
 import PersonnelPlanningPage from "../personnel/PersonnelPlanningPage";
 import FlightArchivePage from "../archive/FlightArchivePage";
 
@@ -13,7 +12,6 @@ import DashboardSidebar, {
 
 import DashboardTopbar from "./components/DashboardTopbar";
 import DashboardKpis from "./components/DashboardKpis";
-import FlightTrafficChart from "./components/FlightTrafficChart";
 import DensityGauge from "./components/DensityGauge";
 import RecentFlightsTable from "./components/RecentFlightsTable";
 
@@ -26,6 +24,14 @@ import type {
   DashboardTraffic,
   DashboardFlight,
 } from "./types/dashboard.types";
+
+const FlightManagementPage = lazy(
+  () => import("../flights/FlightManagementPage"),
+);
+
+const FlightTrafficChart = lazy(
+  () => import("./components/FlightTrafficChart"),
+);
 
 const ReportsPage = lazy(() => import("../reports/ReportsPage"));
 
@@ -86,8 +92,27 @@ function DashboardPage() {
       : "tr";
   });
 
-  const [activeItem, setActiveItem] =
-    useState<DashboardNavItem>("overview");
+const [activeItem, setActiveItem] = useState<DashboardNavItem>(() => {
+  const savedItem = window.sessionStorage.getItem(
+    "skyOpsDashboardActiveItem",
+  );
+
+  const allowedItems: DashboardNavItem[] =
+    user?.role === "ADMIN"
+      ? ["overview", "flights", "personnel", "reports", "archive", "users"]
+      : ["overview", "flights"];
+
+  return allowedItems.includes(savedItem as DashboardNavItem)
+    ? (savedItem as DashboardNavItem)
+    : "overview";
+});
+
+useEffect(() => {
+  window.sessionStorage.setItem(
+    "skyOpsDashboardActiveItem",
+    activeItem,
+  );
+}, [activeItem]);
 
   const [overview, setOverview] =
     useState<DashboardOverview | null>(null);
@@ -367,20 +392,23 @@ if (item === "reports") {
   };
 
   // Confirm logout.
-  const handleLogoutConfirm = async () => {
-    setShowLogoutModal(false);
+const handleLogoutConfirm = async () => {
+  setShowLogoutModal(false);
 
-    try {
-      await logout();
-      window.location.assign("/");
-    } catch {
-      window.alert(
-        language === "tr"
-          ? "Oturum kapatılamadı. Lütfen tekrar deneyin."
-          : "Could not sign out. Please try again.",
-      );
-    }
-  };
+  try {
+    await logout();
+
+    window.sessionStorage.removeItem("skyOpsDashboardActiveItem");
+
+    window.location.assign("/");
+  } catch {
+    window.alert(
+      language === "tr"
+        ? "Oturum kapatılamadı. Lütfen tekrar deneyin."
+        : "Could not sign out. Please try again.",
+    );
+  }
+};
 
   // KPI values.
   const metrics = overview?.metrics ?? {
@@ -416,7 +444,17 @@ if (item === "reports") {
 {activeItem === "users" ? (
   <UserManagementPage language={language} />
 ) : activeItem === "flights" ? (
-  <FlightManagementPage language={language} />
+  <Suspense
+    fallback={
+      <div role="status">
+        {language === "tr"
+          ? "Uçuş yönetimi yükleniyor..."
+          : "Loading flight management..."}
+      </div>
+    }
+  >
+    <FlightManagementPage language={language} />
+  </Suspense>
 ) : activeItem === "personnel" ? (
   <PersonnelPlanningPage language={language} />
   ) : activeItem === "reports" ? (
@@ -462,12 +500,22 @@ if (item === "reports") {
 
             {/* Traffic Chart and Density Gauge */}
             <div className="dashboard-analytics-grid">
-              <FlightTrafficChart
-                traffic={trafficLoading ? null : traffic}
-                period={period}
-                onPeriodChange={setPeriod}
-                language={language}
-              />
+<Suspense
+  fallback={
+    <div role="status">
+      {language === "tr"
+        ? "Trafik grafiği yükleniyor..."
+        : "Loading traffic chart..."}
+    </div>
+  }
+>
+  <FlightTrafficChart
+    traffic={trafficLoading ? null : traffic}
+    period={period}
+    onPeriodChange={setPeriod}
+    language={language}
+  />
+</Suspense>
 
               <DensityGauge
                 score={metrics.densityScore}
