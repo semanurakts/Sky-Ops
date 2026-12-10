@@ -1,5 +1,6 @@
 import LoginPage from "./features/auth/LoginPage";
 import DashboardPage from "./features/dashboard/DashboardPage";
+import PassengerHomePage from "./features/passenger/PassengerHomePage";
 import { useAuth } from "./features/auth/useAuth";
 
 function App() {
@@ -7,8 +8,8 @@ function App() {
 
   const currentPath = window.location.pathname.replace(/\/+$/, "");
 
-  if (currentPath === "/dashboard") {
-    // Wait until the existing session has been checked.
+  // Passenger portal
+  if (currentPath === "/passenger") {
     if (isLoading) {
       return (
         <div
@@ -26,12 +27,36 @@ function App() {
       );
     }
 
-    // Users without a valid session cannot access the dashboard.
+    if (!user || user.role !== "PASSENGER") {
+      return <LoginPage />;
+    }
+
+    return <PassengerHomePage />;
+  }
+
+  // Operations dashboard
+  if (currentPath === "/dashboard") {
+    if (isLoading) {
+      return (
+        <div
+          role="status"
+          aria-live="polite"
+          style={{
+            minHeight: "100vh",
+            display: "grid",
+            placeItems: "center",
+            fontFamily: "Arial, sans-serif",
+          }}
+        >
+          Checking your session...
+        </div>
+      );
+    }
+
     if (!user) {
       return <LoginPage />;
     }
 
-    // Only ADMIN and STAFF can access the operations dashboard.
     if (user.role !== "ADMIN" && user.role !== "STAFF") {
       return <LoginPage />;
     }

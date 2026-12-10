@@ -1,0 +1,484 @@
+.passenger-app {
+  min-height: 100vh;
+  background: #f4f7fc;
+  color: #17243b;
+  font-family: inherit;
+}
+
+.passenger-header {
+  min-height: 82px;
+  padding: 14px 6%;
+  background: #101d35;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.passenger-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #fff;
+  text-decoration: none;
+}
+
+.passenger-brand-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  background: #2867d8;
+  font-size: 19px;
+}
+
+.passenger-brand strong,
+.passenger-brand small {
+  display: block;
+}
+
+.passenger-brand strong {
+  font-size: 21px;
+  letter-spacing: 0.4px;
+}
+
+.passenger-brand small {
+  margin-top: 3px;
+  color: #91a4c3;
+  font-size: 9px;
+  letter-spacing: 2px;
+}
+
+.passenger-header-account {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.passenger-avatar {
+  width: 39px;
+  height: 39px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #dce8ff;
+  color: #1b4da0;
+  font-weight: 800;
+}
+
+.passenger-account-details small,
+.passenger-account-details strong {
+  display: block;
+}
+
+.passenger-account-details small {
+  color: #91a4c3;
+  font-size: 11px;
+  margin-bottom: 3px;
+}
+
+.passenger-account-details strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.passenger-logout-button {
+  margin-left: 15px;
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 9px;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.passenger-logout-button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: #7fa7ed;
+}
+
+.passenger-logout-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.passenger-main {
+  width: min(1180px, 88%);
+  margin: 0 auto;
+  padding: 42px 0 24px;
+}
+
+.passenger-hero {
+  min-height: 340px;
+  padding: 52px 6%;
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  background: linear-gradient(115deg, #122746 0%, #173d70 58%, #2866ad 100%);
+  color: #fff;
+  display: flex;
+  align-items: center;
+}
+
+.passenger-hero-content {
+  position: relative;
+  z-index: 2;
+  max-width: 570px;
+}
+
+.passenger-eyebrow,
+.passenger-section-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.passenger-eyebrow {
+  color: #9bc4ff;
+}
+
+.passenger-hero h1 {
+  margin: 19px 0 14px;
+  font-size: clamp(34px, 5vw, 54px);
+  line-height: 1.13;
+  letter-spacing: -1.8px;
+  font-weight: 800;
+}
+
+.passenger-hero-content > p {
+  max-width: 480px;
+  color: #cfdbed;
+  font-size: 15px;
+  line-height: 1.8;
+}
+
+.passenger-active-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 13px;
+  padding: 9px 13px;
+  border: 1px solid rgba(136, 224, 180, 0.3);
+  border-radius: 30px;
+  color: #c2f5d9;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.passenger-active-badge span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #4ed59a;
+  box-shadow: 0 0 12px rgba(78, 213, 154, 0.65);
+}
+
+.passenger-hero-art {
+  width: 350px;
+  height: 300px;
+  position: absolute;
+  right: 4%;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+}
+
+.passenger-orbit {
+  position: absolute;
+  border: 1px solid rgba(190, 218, 255, 0.22);
+  border-radius: 50%;
+}
+
+.orbit-one {
+  width: 220px;
+  height: 220px;
+}
+
+.orbit-two {
+  width: 300px;
+  height: 300px;
+}
+
+.passenger-plane {
+  width: 125px;
+  height: 125px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(207, 228, 255, 0.12);
+  color: #d9eaff;
+  font-size: 57px;
+  transform: rotate(-12deg);
+}
+
+.passenger-art-label {
+  position: absolute;
+  bottom: 9px;
+  color: rgba(210, 229, 255, 0.55);
+  font-size: 10px;
+  letter-spacing: 5px;
+}
+
+.passenger-section {
+  padding: 48px 0 28px;
+}
+
+.passenger-section-heading {
+  margin-bottom: 23px;
+}
+
+.passenger-section-eyebrow {
+  color: #4679c5;
+  font-size: 10px;
+}
+
+.passenger-section-heading h2 {
+  margin: 9px 0 7px;
+  color: #17243b;
+  font-size: 26px;
+  letter-spacing: -0.6px;
+}
+
+.passenger-section-heading p {
+  margin: 0;
+  color: #728096;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.passenger-service-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 19px;
+}
+
+.passenger-service-card {
+  min-height: 210px;
+  padding: 25px;
+  position: relative;
+  background: #fff;
+  border: 1px solid #e7edf5;
+  border-radius: 15px;
+  box-shadow: 0 5px 22px rgba(31, 57, 91, 0.035);
+}
+
+.passenger-service-icon {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 21px;
+  border-radius: 12px;
+  background: #edf4ff;
+  color: #3472d0;
+  font-size: 19px;
+}
+
+.passenger-service-status {
+  position: absolute;
+  top: 28px;
+  right: 20px;
+  padding: 6px 9px;
+  border-radius: 20px;
+  background: #f0f3f8;
+  color: #76849a;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+}
+
+.passenger-service-card h3 {
+  margin: 0 0 9px;
+  color: #1a2c47;
+  font-size: 17px;
+}
+
+.passenger-service-card p {
+  margin: 0;
+  color: #758398;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.passenger-account-panel {
+  display: flex;
+  align-items: center;
+  gap: 17px;
+  padding: 21px 24px;
+  background: #fff;
+  border: 1px solid #e7edf5;
+  border-radius: 15px;
+}
+
+.passenger-account-panel-icon {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: #edf4ff;
+  color: #3472d0;
+  font-size: 19px;
+}
+
+.passenger-account-panel > div:nth-child(2) {
+  min-width: 0;
+}
+
+.passenger-account-panel > div > span {
+  color: #8290a4;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+.passenger-account-panel h2 {
+  margin: 4px 0;
+  color: #1d2d46;
+  font-size: 15px;
+}
+
+.passenger-account-panel p {
+  margin: 0;
+  color: #77869b;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.passenger-role-label {
+  margin-left: auto;
+  padding: 8px 12px;
+  border-radius: 7px;
+  background: #edf4ff;
+  color: #3269bc;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+}
+
+.passenger-error {
+  margin-top: 18px;
+  padding: 13px 16px;
+  border: 1px solid #f0c6c6;
+  border-radius: 9px;
+  background: #fff2f2;
+  color: #a83232;
+  font-size: 13px;
+}
+
+.passenger-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 27px 2px 10px;
+  color: #8794a7;
+  font-size: 11px;
+}
+
+@media (max-width: 800px) {
+  .passenger-header {
+    padding: 14px 5%;
+  }
+
+  .passenger-main {
+    width: 92%;
+  }
+
+  .passenger-hero {
+    padding: 42px 6%;
+  }
+
+  .passenger-hero-art {
+    right: -80px;
+    opacity: 0.35;
+  }
+
+  .passenger-service-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .passenger-header {
+    align-items: flex-start;
+  }
+
+  .passenger-header-account {
+    gap: 8px;
+  }
+
+  .passenger-avatar {
+    display: none;
+  }
+
+  .passenger-account-details {
+    max-width: 135px;
+  }
+
+  .passenger-account-details strong {
+    overflow-wrap: anywhere;
+    font-size: 11px;
+  }
+
+  .passenger-logout-button {
+    margin-left: 0;
+    padding: 9px;
+  }
+
+  .passenger-logout-button span {
+    display: none;
+  }
+
+  .passenger-main {
+    padding-top: 22px;
+  }
+
+  .passenger-hero {
+    min-height: 350px;
+    padding: 35px 7%;
+    border-radius: 16px;
+  }
+
+  .passenger-hero-art {
+    right: -125px;
+    opacity: 0.2;
+  }
+
+  .passenger-hero h1 {
+    font-size: 38px;
+  }
+
+  .passenger-hero-content > p {
+    font-size: 13px;
+  }
+
+  .passenger-service-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .passenger-service-card {
+    min-height: 185px;
+  }
+
+  .passenger-account-panel {
+    padding: 17px;
+    gap: 12px;
+  }
+
+  .passenger-role-label {
+    padding: 7px;
+    font-size: 8px;
+  }
+}

@@ -117,17 +117,21 @@ function getInitialLanguage(): Language {
 }
 
 function LoginPage() {
-    const { login, logout } = useAuth()
+  const { login, logout } = useAuth();
 
-  const [staffEmail, setStaffEmail] = useState('')
-  const [staffPassword, setStaffPassword] = useState('')
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [language, setLanguage] = useState<Language>(getInitialLanguage)
-  const [activeRole, setActiveRole] = useState<LoginRole>('passenger')
-  const [activeView, setActiveView] = useState<ActiveView>('login')
-  const [toast, setToast] = useState<ToastMessage | null>(null)
+  const [passengerEmail, setPassengerEmail] = useState("");
+  const [passengerPassword, setPassengerPassword] = useState("");
 
-  const t = (key: TranslationKey) => translations[language][key]
+  const [staffEmail, setStaffEmail] = useState("");
+  const [staffPassword, setStaffPassword] = useState("");
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [language, setLanguage] = useState<Language>(getInitialLanguage);
+  const [activeRole, setActiveRole] = useState<LoginRole>("passenger");
+  const [activeView, setActiveView] = useState<ActiveView>("login");
+  const [toast, setToast] = useState<ToastMessage | null>(null);
+
+  const t = (key: TranslationKey) => translations[language][key];
 
   useEffect(() => {
     document.documentElement.lang = language
@@ -176,9 +180,58 @@ function LoginPage() {
     setActiveView('login')
   }
 
-  function handlePassengerLogin(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault()
-    showNotification(t('passengerApiPending'), 'error')
+    async function handlePassengerLogin(
+    event: SubmitEvent<HTMLFormElement>,
+  ) {
+    event.preventDefault();
+
+    if (isSubmitting) return;
+
+    const formData = new FormData(event.currentTarget);
+    const email = String(formData.get("email") ?? "").trim();
+    const password = String(formData.get("password") ?? "");
+
+    if (!email || !password) {
+      showNotification(
+        language === "tr"
+          ? "Lütfen e-posta ve şifre alanlarını doldurun."
+          : "Please enter your email and password.",
+        "error",
+      );
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      const user = await login(email, password);
+
+      if (user.role !== "PASSENGER") {
+        await logout();
+
+        showNotification(
+          language === "tr"
+            ? "Bu hesap yolcu giriş yetkisine sahip değil."
+            : "This account does not have passenger access.",
+          "error",
+        );
+
+        return;
+      }
+
+      window.location.assign("/passenger");
+    } catch (error) {
+      showNotification(
+        error instanceof Error
+          ? error.message
+          : language === "tr"
+            ? "Giriş başarısız."
+            : "Login failed.",
+        "error",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   function handleRegistration(event: SubmitEvent<HTMLFormElement>) {
@@ -305,8 +358,12 @@ async function handleStaffLogin(event: SubmitEvent<HTMLFormElement>) {
                     type="email"
                     className="form-control"
                     id="passEmail"
+		    name="email"
+		    value={passengerEmail}
+		    onChange={(event) => setPassengerEmail(event.target.value)}
                     placeholder=" "
                     autoComplete="email"
+		    disabled={isSubmitting}
                     required
                   />
                   <label htmlFor="passEmail">
@@ -320,6 +377,8 @@ async function handleStaffLogin(event: SubmitEvent<HTMLFormElement>) {
                     type="password"
                     className="form-control"
                     id="passPassword"
+		    name="password"
+		    disabled={isSubmitting}
                     placeholder=" "
                     autoComplete="current-password"
                     required
@@ -336,7 +395,11 @@ async function handleStaffLogin(event: SubmitEvent<HTMLFormElement>) {
                   </a>
                 </div>
 
-                <button type="submit" className="btn-login">
+                <button
+  type="submit"
+  className="btn-login"
+  disabled={isSubmitting}
+>
                   <i className="fa-solid fa-right-to-bracket" aria-hidden="true" />
                   <span>{t('loginBtn')}</span>
                 </button>
@@ -377,10 +440,12 @@ async function handleStaffLogin(event: SubmitEvent<HTMLFormElement>) {
                   <input
                     type="password"
                     className="form-control"
-                    id="forgotNewPassword"
+                    id="passPassword"
+                    value={passengerPassword}
+                    onChange={(event) => setPassengerPassword(event.target.value)}
                     placeholder=" "
-                    autoComplete="new-password"
-                    minLength={4}
+                    autoComplete="current-password"
+                    disabled={isSubmitting}
                     required
                   />
                   <label htmlFor="forgotNewPassword">
