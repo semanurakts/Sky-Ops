@@ -821,11 +821,12 @@ useEffect(() => {
     refreshKey,
   ]);
 
-    // Run legacy flight operations once after initial page data loads.
+  // Run flight operations once after initial page data loads.
   useEffect(() => {
     if (
       optionsLoading ||
       loading ||
+      !clock.today ||
       flightOperationsStartedRef.current
     ) {
       return;
@@ -833,13 +834,7 @@ useEffect(() => {
 
     flightOperationsStartedRef.current = true;
 
-    const now = new Date();
-
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, "0");
-    const day = String(now.getDate()).padStart(2, "0");
-
-    const today = `${year}-${month}-${day}`;
+    const today = clock.today;
     const currentMinutes =
       clock.hours * 60 + clock.minutes;
 
@@ -856,12 +851,12 @@ useEffect(() => {
       );
     });
   }, [
-  optionsLoading,
-  loading,
-  clock.today,
-  clock.hours,
-  clock.minutes,
-]);
+    optionsLoading,
+    loading,
+    clock.today,
+    clock.hours,
+    clock.minutes,
+  ]);
 
   function refreshFlights() {
     setRefreshKey((current) => current + 1);

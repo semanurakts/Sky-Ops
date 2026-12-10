@@ -1106,12 +1106,19 @@ test("Flight operations automatically arrive flights after 60 minutes", async ()
 
   createdFlightIds.push(created.flight.id);
 
-  const simulatedNow = new Date(`${departureDate}T14:00:00.000Z`);
+  const simulatedNow = new Date(`${departureDate}T12:30:00.000Z`);
 
-  const result = await runFlightOperations(simulatedNow, {
-    personnelIds: [autoPilotId, ...autoCrewIds],
-    flightIds: [created.flight.id],
-  });
+  const result = await runFlightOperations(
+    simulatedNow,
+    {
+      personnelIds: [autoPilotId, ...autoCrewIds],
+      flightIds: [created.flight.id],
+    },
+    {
+      today: departureDate,
+      currentMinutes: 13 * 60 + 1,
+    },
+  );
 
   assert.equal(result.automaticallyArrivedFlights, 1);
 

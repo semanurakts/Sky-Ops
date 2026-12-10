@@ -120,25 +120,24 @@ where: {
     },
   );
 
-  // Use minute precision, matching the legacy flight page.
-  const operationMinute = Date.UTC(
-    now.getUTCFullYear(),
-    now.getUTCMonth(),
-    now.getUTCDate(),
-    now.getUTCHours(),
-    now.getUTCMinutes(),
-  );
+  // Use the caller's local calendar date and time for scheduled flight checks.
+  const today = new Date(`${clock.today}T00:00:00.000Z`);
+
+  if (
+    Number.isNaN(today.getTime()) ||
+    today.toISOString().slice(0, 10) !== clock.today ||
+    !Number.isInteger(clock.currentMinutes) ||
+    clock.currentMinutes < 0 ||
+    clock.currentMinutes >= 24 * 60
+  ) {
+    throw new Error("A valid operation clock is required.");
+  }
+
+  const operationMinute =
+    today.getTime() + clock.currentMinutes * 60 * 1000;
 
   const arrivalThreshold =
     operationMinute - TURNAROUND_MINUTES * 60 * 1000;
-
-  const today = new Date(
-    Date.UTC(
-      now.getUTCFullYear(),
-      now.getUTCMonth(),
-      now.getUTCDate(),
-    ),
-  );
 
   // 2. Find flights whose scheduled departure was over 60 minutes ago.
   const candidates = await prisma.flight.findMany({
