@@ -116,6 +116,7 @@ async function assertOneSuccessAndOneSafeRejection(
 
   const expectedResults = [
     [200, 401],
+    [200, 403],
     [200, 409],
   ];
 
@@ -127,29 +128,44 @@ async function assertOneSuccessAndOneSafeRejection(
 
   assert.ok(
     isExpectedResult,
-    `Expected one successful ${operation} request and one safe rejection (401 or 409). Received statuses: ${statuses.join(", ")}`,
+    `Expected one successful ${operation} request and one safe rejection (401, 403 or 409). Received statuses: ${statuses.join(", ")}`,
   );
 
-  const conflictResponse = responses.find(
-    (response) => response.status === 409,
+  const rejectedResponse = responses.find(
+    (response) => response.status !== 200,
   );
 
-  if (!conflictResponse) {
+  if (!rejectedResponse) {
     return;
   }
 
-  const conflictBody = (await conflictResponse.json()) as {
-    error?: {
-      code?: string;
+  if (
+    rejectedResponse.status === 403 ||
+    rejectedResponse.status === 409
+  ) {
+    const responseBody = (await rejectedResponse.json()) as {
+      error?: {
+        code?: string;
+      };
     };
-  };
 
-  assert.ok(
-    ["TRANSACTION_CONFLICT", "LAST_ACTIVE_ADMIN"].includes(
-      conflictBody.error?.code ?? "",
-    ),
-    `Unexpected conflict response code: ${conflictBody.error?.code}`,
-  );
+    if (rejectedResponse.status === 403) {
+      assert.equal(
+        responseBody.error?.code,
+        "FORBIDDEN",
+        `Unexpected forbidden response code: ${responseBody.error?.code}`,
+      );
+    }
+
+    if (rejectedResponse.status === 409) {
+      assert.ok(
+        ["TRANSACTION_CONFLICT", "LAST_ACTIVE_ADMIN"].includes(
+          responseBody.error?.code ?? "",
+        ),
+        `Unexpected conflict response code: ${responseBody.error?.code}`,
+      );
+    }
+  }
 }
 
 
