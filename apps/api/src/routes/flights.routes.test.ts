@@ -20,6 +20,9 @@ type TestRole = "ADMIN" | "STAFF" | "PASSENGER";
 const createdUserIds: string[] = [];
 const createdFlightIds: string[] = [];
 const createdPersonnelIds: string[] = [];
+const createdAircraftIds: string[] = [];
+const createdRouteDurationIds: string[] = [];
+const createdBookingIds: string[] = [];
 const cookies: Partial<Record<TestRole, string>> = {};
 
 let baseUrl = "";
@@ -266,11 +269,27 @@ after(async () => {
     });
   }
 
+  if (createdBookingIds.length > 0) {
+    await prisma.booking.deleteMany({
+      where: {
+        id: {
+          in: createdBookingIds,
+        },
+      },
+    });
+  }
+
   if (createdFlightIds.length > 0) {
     await prisma.flight.deleteMany({
       where: { id: { in: createdFlightIds } },
     });
   }
+
+if (createdAircraftIds.length > 0) {
+  await prisma.aircraft.deleteMany({
+    where: { id: { in: createdAircraftIds } },
+  });
+}
 
   if (createdPersonnelIds.length > 0) {
     await prisma.personnel.deleteMany({
@@ -283,6 +302,14 @@ after(async () => {
       where: { id: routeDurationId },
     });
   }
+
+if (createdRouteDurationIds.length > 0) {
+  await prisma.routeDuration.deleteMany({
+    where: {
+      id: { in: createdRouteDurationIds },
+    },
+  });
+}
 
   if (originAirportId && destinationAirportId) {
     await prisma.airport.deleteMany({
@@ -594,6 +621,23 @@ test("Invalid flight status transitions are rejected", async () => {
 
 test("Valid flight status transitions are accepted", async () => {
   const flightId = createdFlightIds[0];
+const statusTestAircraft = await prisma.aircraft.create({
+  data: {
+    registration: `MAN${randomUUID().replace(/-/g, "").slice(0, 10).toUpperCase()}`,
+    manufacturer: "Test Manufacturer",
+    model: "Manual Arrival Test Aircraft",
+    currentAirportId: originAirportId,
+  },
+});
+
+createdAircraftIds.push(statusTestAircraft.id);
+
+await prisma.flightAircraft.create({
+  data: {
+    flightId,
+    aircraftId: statusTestAircraft.id,
+  },
+});
 
   for (const status of ["BOARDING", "DEPARTED", "ARRIVED"]) {
     const response = await request(
@@ -614,6 +658,17 @@ test("Valid flight status transitions are accepted", async () => {
 
     assert.equal(payload.flight.status, status);
   }
+
+  const updatedAircraft = await prisma.aircraft.findUniqueOrThrow({
+    where: {
+      id: statusTestAircraft.id,
+    },
+  });
+
+  assert.equal(
+    updatedAircraft.currentAirportId,
+    destinationAirportId,
+  );
 
   const origin = await prisma.airport.findUnique({
     where: { id: originAirportId },
@@ -1040,8 +1095,7 @@ test("Flight operations reduce fatigue by five points per full hour", async () =
   );
 });
 
-test("Flight operations automatically arrive flights after 60 minutes", async () => {
-  const suffix = randomUUID().replace(/-/g, "").slice(0, 8);
+test("Flight operations automatically arrive flights after configured route duration", async () => {  const suffix = randomUUID().replace(/-/g, "").slice(0, 8);
 
   const autoPilotId = `auto-p-${suffix}`;
   const autoCrewIds = [`auto-c1-${suffix}`, `auto-c2-${suffix}`];
@@ -1106,19 +1160,50 @@ test("Flight operations automatically arrive flights after 60 minutes", async ()
 
   createdFlightIds.push(created.flight.id);
 
-  const simulatedNow = new Date(`${departureDate}T12:30:00.000Z`);
+const autoAircraft = await prisma.aircraft.create({
+  data: {
+    registration: `AUTO${suffix.toUpperCase()}`,
+    manufacturer: "Test Manufacturer",
+    model: "Test Aircraft",
+    currentAirportId: originAirportId,
+  },
+});
 
-  const result = await runFlightOperations(
-    simulatedNow,
-    {
-      personnelIds: [autoPilotId, ...autoCrewIds],
-      flightIds: [created.flight.id],
-    },
-    {
-      today: departureDate,
-      currentMinutes: 13 * 60 + 1,
-    },
-  );
+createdAircraftIds.push(autoAircraft.id);
+
+await prisma.flightAircraft.create({
+  data: {
+    flightId: created.flight.id,
+    aircraftId: autoAircraft.id,
+  },
+});
+
+const operationScope = {
+  personnelIds: [autoPilotId, ...autoCrewIds],
+  flightIds: [created.flight.id],
+};
+
+// At 60 minutes, the 90-minute route must not be marked as arrived.
+const earlyResult = await runFlightOperations(
+  new Date(`${departureDate}T13:00:00.000Z`),
+  operationScope,
+  {
+    today: departureDate,
+    currentMinutes: 13 * 60,
+  },
+);
+
+assert.equal(earlyResult.automaticallyArrivedFlights, 0);
+
+// At 91 minutes, the flight must be marked as arrived.
+const result = await runFlightOperations(
+  new Date(`${departureDate}T13:31:00.000Z`),
+  operationScope,
+  {
+    today: departureDate,
+    currentMinutes: 13 * 60 + 31,
+  },
+);
 
   assert.equal(result.automaticallyArrivedFlights, 1);
 
@@ -1142,4 +1227,552 @@ test("Flight operations automatically arrive flights after 60 minutes", async ()
     assert.equal(person.fatiguePoint, 0);
     assert.equal(person.dailyFlightHours, 0);
   }
+const updatedAircraft = await prisma.aircraft.findUniqueOrThrow({
+  where: {
+    id: autoAircraft.id,
+  },
+});
+
+assert.equal(
+  updatedAircraft.currentAirportId,
+  destinationAirportId,
+);
+});
+
+test("STAFF can assign an aircraft and create flight seat inventory", async () => {
+  const suffix = randomUUID()
+    .replace(/-/g, "")
+    .slice(0, 12)
+    .toUpperCase();
+
+  const aircraft = await prisma.aircraft.create({
+    data: {
+      registration: `AT${suffix}`,
+      manufacturer: "Test Manufacturer",
+      model: "Test Aircraft",
+      currentAirportId: originAirportId,
+    },
+  });
+
+  createdAircraftIds.push(aircraft.id);
+
+  await prisma.aircraftSeat.createMany({
+    data: [
+      {
+        aircraftId: aircraft.id,
+        seatNumber: "1A",
+        rowNumber: 1,
+        columnLetter: "A",
+        cabinClass: "ECONOMY",
+      },
+      {
+        aircraftId: aircraft.id,
+        seatNumber: "1B",
+        rowNumber: 1,
+        columnLetter: "B",
+        cabinClass: "ECONOMY",
+      },
+    ],
+  });
+
+  const flightId = `ASG${suffix}`;
+
+  await prisma.flight.create({
+    data: {
+      id: flightId,
+      flightNo: `TEST-${suffix}`,
+      route: `O${airlineCode.slice(1)} > D${airlineCode.slice(1)}`,
+      departureDate: new Date(`${dateInDays(8)}T00:00:00.000Z`),
+      departureTime: "10:00",
+      originAirportId,
+      destinationAirportId,
+      status: "SCHEDULED",
+    },
+  });
+
+  createdFlightIds.push(flightId);
+
+  const path = `/flights/${flightId}/aircraft`;
+
+  // PASSENGER must not be allowed to assign aircraft.
+  const passengerResponse = await request(path, {
+    role: "PASSENGER",
+    method: "POST",
+    origin: trustedOrigin,
+    body: {
+      aircraftId: aircraft.id,
+    },
+  });
+
+  assert.equal(passengerResponse.status, 403);
+
+  // Requests without a trusted Origin must be rejected.
+  const originResponse = await request(path, {
+    role: "STAFF",
+    method: "POST",
+    body: {
+      aircraftId: aircraft.id,
+    },
+  });
+
+  assert.equal(originResponse.status, 403);
+  assert.equal(
+    await readError(originResponse),
+    "UNTRUSTED_ORIGIN",
+  );
+
+  // STAFF can assign an aircraft.
+  const response = await request(path, {
+    role: "STAFF",
+    method: "POST",
+    origin: trustedOrigin,
+    body: {
+      aircraftId: aircraft.id,
+    },
+  });
+
+  assert.equal(response.status, 201);
+
+  const result = await response.json() as {
+    assignment: {
+      flightId: string;
+      aircraftId: string;
+      registration: string;
+      seatCount: number;
+    };
+  };
+
+  assert.equal(result.assignment.flightId, flightId);
+  assert.equal(result.assignment.aircraftId, aircraft.id);
+  assert.equal(result.assignment.registration, aircraft.registration);
+  assert.equal(result.assignment.seatCount, 2);
+
+  // Verify the aircraft assignment in the database.
+  const assignment = await prisma.flightAircraft.findUnique({
+    where: {
+      flightId,
+    },
+  });
+
+  assert.equal(assignment?.aircraftId, aircraft.id);
+
+  // Verify that both physical seats were copied to flight inventory.
+  const flightSeats = await prisma.flightSeat.findMany({
+    where: {
+      flightId,
+    },
+    include: {
+      aircraftSeat: {
+        select: {
+          seatNumber: true,
+        },
+      },
+    },
+    orderBy: {
+      aircraftSeat: {
+        seatNumber: "asc",
+      },
+    },
+  });
+
+  assert.equal(flightSeats.length, 2);
+
+  assert.deepEqual(
+    flightSeats.map((seat) => seat.aircraftSeat.seatNumber),
+    ["1A", "1B"],
+  );
+
+  // The same flight cannot receive another aircraft.
+  const duplicateResponse = await request(path, {
+    role: "STAFF",
+    method: "POST",
+    origin: trustedOrigin,
+    body: {
+      aircraftId: aircraft.id,
+    },
+  });
+
+  assert.equal(duplicateResponse.status, 409);
+  assert.equal(
+    await readError(duplicateResponse),
+    "AIRCRAFT_ALREADY_ASSIGNED",
+  );
+});
+
+test("Flight updates are rejected when they create an aircraft schedule conflict", async () => {
+  const suffix = randomUUID()
+    .replace(/-/g, "")
+    .slice(0, 8)
+    .toUpperCase();
+
+  const testDate = dateInDays(20);
+  const reverseRouteId = `RR-${suffix}`;
+
+  // Configure the reverse route for the second flight.
+  await prisma.routeDuration.create({
+    data: {
+      id: reverseRouteId,
+      originAirportId: destinationAirportId,
+      destinationAirportId: originAirportId,
+      durationMinutes: 90,
+    },
+  });
+
+  createdRouteDurationIds.push(reverseRouteId);
+
+  // Create the first flight through the existing API.
+  const firstResponse = await request("/flights", {
+    role: "STAFF",
+    method: "POST",
+    origin: trustedOrigin,
+    body: makeFlightInput({
+      flightNumber: "0781",
+      departureDate: testDate,
+      departureTime: "09:00",
+      gate: "AIR-71",
+    }),
+  });
+
+  assert.equal(firstResponse.status, 201);
+
+  const firstResult = await firstResponse.json() as {
+    flight: {
+      id: string;
+    };
+  };
+
+  const firstFlightId = firstResult.flight.id;
+  createdFlightIds.push(firstFlightId);
+
+  // Create the return flight directly in the test database.
+  const secondFlightId = `AIR${suffix}`;
+
+  await prisma.flight.create({
+    data: {
+      id: secondFlightId,
+      flightNo: `TST-${suffix}`,
+      route: `D${airlineCode.slice(1)} > O${airlineCode.slice(1)}`,
+      departureDate: new Date(`${testDate}T00:00:00.000Z`),
+      departureTime: "11:30",
+      originAirportId: destinationAirportId,
+      destinationAirportId: originAirportId,
+      status: "SCHEDULED",
+    },
+  });
+
+  createdFlightIds.push(secondFlightId);
+
+  // Create an aircraft based at the first flight's origin.
+  const aircraft = await prisma.aircraft.create({
+    data: {
+      registration: `UPD${suffix}`,
+      manufacturer: "Test Manufacturer",
+      model: "Schedule Test Aircraft",
+      currentAirportId: originAirportId,
+    },
+  });
+
+  createdAircraftIds.push(aircraft.id);
+
+  // Assign the same aircraft to both flights.
+  await prisma.flightAircraft.createMany({
+    data: [
+      {
+        flightId: firstFlightId,
+        aircraftId: aircraft.id,
+      },
+      {
+        flightId: secondFlightId,
+        aircraftId: aircraft.id,
+      },
+    ],
+  });
+
+  // Move the first flight to 10:00.
+  // This would leave insufficient turnaround time
+  // before the second flight at 11:30.
+  const updateResponse = await request(
+    `/flights/${encodeURIComponent(firstFlightId)}`,
+    {
+      role: "STAFF",
+      method: "PUT",
+      origin: trustedOrigin,
+      body: makeFlightInput({
+        flightNumber: "0781",
+        departureDate: testDate,
+        departureTime: "10:00",
+        gate: "AIR-72",
+      }),
+    },
+  );
+
+  assert.equal(updateResponse.status, 409);
+
+  assert.equal(
+    await readError(updateResponse),
+    "AIRCRAFT_SCHEDULE_CONFLICT",
+  );
+
+  // Verify that the failed update did not modify the original flight.
+  const unchangedFlight = await prisma.flight.findUniqueOrThrow({
+    where: {
+      id: firstFlightId,
+    },
+  });
+
+  assert.equal(unchangedFlight.departureTime, "09:00");
+});
+
+
+test("Flight fare management validates prices and protects active bookings", async () => {
+  const suffix = randomUUID()
+    .replace(/-/g, "")
+    .slice(0, 8)
+    .toUpperCase();
+
+  const fareFlightId = `FARE${suffix}`;
+  const fareDate = dateInDays(25);
+  const farePath = `/flights/${fareFlightId}/fares`;
+
+  await prisma.flight.create({
+    data: {
+      id: fareFlightId,
+      flightNo: `FARE-${suffix}`,
+      route: `O${airlineCode.slice(1)} > D${airlineCode.slice(1)}`,
+      departureDate: new Date(`${fareDate}T00:00:00.000Z`),
+      departureTime: "12:00",
+      airlineId,
+      originAirportId,
+      destinationAirportId,
+      gate: "FARE-01",
+      status: "SCHEDULED",
+    },
+  });
+
+  createdFlightIds.push(fareFlightId);
+
+  // Unauthenticated access must be rejected.
+  const unauthenticatedResponse = await request(farePath);
+
+  assert.equal(unauthenticatedResponse.status, 401);
+
+  // PASSENGER cannot manage fares.
+  const passengerResponse = await request(farePath, {
+    role: "PASSENGER",
+    method: "PUT",
+    origin: trustedOrigin,
+    body: {
+      currency: "TRY",
+      fares: [],
+    },
+  });
+
+  assert.equal(passengerResponse.status, 403);
+
+  // Requests without a trusted Origin must be rejected.
+  const originResponse = await request(farePath, {
+    role: "STAFF",
+    method: "PUT",
+    body: {
+      currency: "TRY",
+      fares: [],
+    },
+  });
+
+  assert.equal(originResponse.status, 403);
+  assert.equal(await readError(originResponse), "UNTRUSTED_ORIGIN");
+
+  // Invalid negative prices must be rejected.
+  const invalidPriceResponse = await request(farePath, {
+    role: "STAFF",
+    method: "PUT",
+    origin: trustedOrigin,
+    body: {
+      currency: "TRY",
+      fares: [
+        {
+          cabinClass: "ECONOMY",
+          adultPrice: -100,
+          childPrice: 800,
+          infantPrice: 200,
+        },
+      ],
+    },
+  });
+
+  assert.equal(invalidPriceResponse.status, 400);
+  assert.equal(
+    await readError(invalidPriceResponse),
+    "INVALID_FARE_AMOUNT",
+  );
+
+  // Duplicate cabin classes must be rejected.
+  const duplicateCabinResponse = await request(farePath, {
+    role: "STAFF",
+    method: "PUT",
+    origin: trustedOrigin,
+    body: {
+      currency: "TRY",
+      fares: [
+        {
+          cabinClass: "ECONOMY",
+          adultPrice: 1500,
+          childPrice: 1200,
+          infantPrice: 300,
+        },
+        {
+          cabinClass: "ECONOMY",
+          adultPrice: 1600,
+          childPrice: 1300,
+          infantPrice: 400,
+        },
+      ],
+    },
+  });
+
+  assert.equal(duplicateCabinResponse.status, 400);
+  assert.equal(
+    await readError(duplicateCabinResponse),
+    "DUPLICATE_CABIN_CLASS",
+  );
+
+  // STAFF can define fares for a future flight.
+  const validFares = {
+    currency: "TRY",
+    fares: [
+      {
+        cabinClass: "ECONOMY",
+        adultPrice: 1500,
+        childPrice: 1200,
+        infantPrice: 300,
+      },
+      {
+        cabinClass: "BUSINESS",
+        adultPrice: 4500,
+        childPrice: 3800,
+        infantPrice: 800,
+      },
+      {
+        cabinClass: "FIRST",
+        adultPrice: 8000,
+        childPrice: 7000,
+        infantPrice: 1200,
+      },
+    ],
+  };
+
+  const createFareResponse = await request(farePath, {
+    role: "STAFF",
+    method: "PUT",
+    origin: trustedOrigin,
+    body: validFares,
+  });
+
+  assert.equal(createFareResponse.status, 200);
+
+  const createdFarePayload = await createFareResponse.json() as {
+    flightId: string;
+    fares: Array<{
+      cabinClass: string;
+      adultPrice: string | number;
+      currency: string;
+    }>;
+  };
+
+  assert.equal(createdFarePayload.flightId, fareFlightId);
+  assert.equal(createdFarePayload.fares.length, 3);
+
+  const economyFare = createdFarePayload.fares.find(
+    (fare) => fare.cabinClass === "ECONOMY",
+  );
+
+  assert.ok(economyFare);
+  assert.equal(String(economyFare.adultPrice), "1500");
+  assert.equal(economyFare.currency, "TRY");
+
+  // STAFF can retrieve the configured fares.
+  const getFareResponse = await request(farePath, {
+    role: "STAFF",
+  });
+
+  assert.equal(getFareResponse.status, 200);
+
+  const retrievedFares = await getFareResponse.json() as {
+    fares: Array<{ cabinClass: string }>;
+  };
+
+  assert.equal(retrievedFares.fares.length, 3);
+
+  // Create a confirmed booking for this flight.
+  const passengerUser = await prisma.user.findFirst({
+    where: {
+      id: {
+        in: createdUserIds,
+      },
+      role: "PASSENGER",
+    },
+    select: {
+      id: true,
+      email: true,
+    },
+  });
+
+  assert.ok(passengerUser);
+
+  const booking = await prisma.booking.create({
+    data: {
+      bookingReference: `BK${suffix}`,
+      userId: passengerUser.id,
+      status: "CONFIRMED",
+      contactEmail: passengerUser.email,
+      currency: "TRY",
+      totalAmount: 1500,
+      flights: {
+        create: {
+          flightId: fareFlightId,
+          legType: "OUTBOUND",
+          cabinClass: "ECONOMY",
+          fareAmount: 1500,
+        },
+      },
+    },
+  });
+
+  createdBookingIds.push(booking.id);
+
+  // Confirmed bookings must protect their original fare.
+  const blockedUpdateResponse = await request(farePath, {
+    role: "STAFF",
+    method: "PUT",
+    origin: trustedOrigin,
+    body: {
+      currency: "TRY",
+      fares: [
+        {
+          cabinClass: "ECONOMY",
+          adultPrice: 2000,
+          childPrice: 1700,
+          infantPrice: 500,
+        },
+      ],
+    },
+  });
+
+  assert.equal(blockedUpdateResponse.status, 409);
+  assert.equal(
+    await readError(blockedUpdateResponse),
+    "FLIGHT_HAS_ACTIVE_BOOKINGS",
+  );
+
+  // Verify the original fare was not changed.
+  const unchangedFare = await prisma.flightFare.findUniqueOrThrow({
+    where: {
+      flightId_cabinClass: {
+        flightId: fareFlightId,
+        cabinClass: "ECONOMY",
+      },
+    },
+  });
+
+  assert.equal(unchangedFare.adultPrice.toString(), "1500");
 });

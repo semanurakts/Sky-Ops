@@ -1,4 +1,8 @@
 import { runFlightOperations } from "../services/flight-operations.service.js";
+import {
+  AircraftScheduleError,
+  validateAircraftSchedule,
+} from "../services/aircraft-schedule.service.js";
 import { randomBytes } from "node:crypto";
 import { Router, type NextFunction, type Response } from "express";
 import type { Prisma } from "../generated/prisma/client.js";
@@ -24,6 +28,22 @@ const CREW_MIN = 2;
 const CREW_MAX = 8;
 const TURNAROUND_MINUTES = 60;
 const GATE_BUFFER_MINUTES = 45;
+
+const CABIN_CLASSES = ["ECONOMY", "BUSINESS", "FIRST"] as const;
+
+type CabinClass = (typeof CABIN_CLASSES)[number];
+
+interface FlightFareInput {
+  cabinClass: CabinClass;
+  adultPrice: number;
+  childPrice: number;
+  infantPrice: number;
+}
+
+interface FlightFarePayload {
+  currency: string;
+  fares: FlightFareInput[];
+}
 
 class FlightApiError extends Error {
   constructor(
@@ -69,6 +89,109 @@ function readString(
   field: string,
 ): string {
   return typeof body[field] === "string" ? body[field].trim() : "";
+}
+
+function parseFlightFareInput(value: unknown): FlightFarePayload {
+  if (!isRecord(value)) {
+    throw new FlightApiError(
+      400,
+      "INVALID_BODY",
+      "A valid JSON object is required.",
+    );
+  }
+
+  const currency =
+    value.currency === undefined
+      ? "TRY"
+      : typeof value.currency === "string"
+        ? value.currency.trim().toUpperCase()
+        : "";
+
+  if (!/^[A-Z]{3}$/.test(currency)) {
+    throw new FlightApiError(
+      400,
+      "INVALID_CURRENCY",
+      "Currency must be a valid three-letter code.",
+    );
+  }
+
+  if (
+    !Array.isArray(value.fares) ||
+    value.fares.length === 0 ||
+    value.fares.length > CABIN_CLASSES.length
+  ) {
+    throw new FlightApiError(
+      400,
+      "INVALID_FARES",
+      "Between one and three cabin fares are required.",
+    );
+  }
+
+  const seenCabins = new Set<string>();
+
+  function parsePrice(price: unknown, field: string): number {
+    const text =
+      typeof price === "number" && Number.isFinite(price)
+        ? price.toString()
+        : typeof price === "string"
+          ? price.trim()
+          : "";
+
+    if (!/^(?:0|[1-9]\d{0,7})(?:\.\d{1,2})?$/.test(text)) {
+      throw new FlightApiError(
+        400,
+        "INVALID_FARE_AMOUNT",
+        `${field} must be a non-negative amount with at most two decimal places.`,
+      );
+    }
+
+    return Number(text);
+  }
+
+  const fares = value.fares.map((item): FlightFareInput => {
+    if (!isRecord(item)) {
+      throw new FlightApiError(
+        400,
+        "INVALID_FARE",
+        "Every fare must be a valid object.",
+      );
+    }
+
+    const cabinClass = item.cabinClass;
+
+    if (
+      typeof cabinClass !== "string" ||
+      !CABIN_CLASSES.includes(cabinClass as CabinClass)
+    ) {
+      throw new FlightApiError(
+        400,
+        "INVALID_CABIN_CLASS",
+        "Cabin class must be ECONOMY, BUSINESS or FIRST.",
+      );
+    }
+
+    if (seenCabins.has(cabinClass)) {
+      throw new FlightApiError(
+        400,
+        "DUPLICATE_CABIN_CLASS",
+        "Each cabin class can only be defined once.",
+      );
+    }
+
+    seenCabins.add(cabinClass);
+
+    return {
+      cabinClass: cabinClass as CabinClass,
+      adultPrice: parsePrice(item.adultPrice, "adultPrice"),
+      childPrice: parsePrice(item.childPrice, "childPrice"),
+      infantPrice: parsePrice(item.infantPrice, "infantPrice"),
+    };
+  });
+
+  return {
+    currency,
+    fares,
+  };
 }
 
 function parseDateOnly(value: string): Date | null {
@@ -266,6 +389,16 @@ function handleError(
     return;
   }
 
+if (error instanceof AircraftScheduleError) {
+  res.status(error.status).json({
+    error: {
+      code: error.code,
+      message: error.message,
+    },
+  });
+  return;
+}
+
   if (isPrismaCode(error, "P2034")) {
     res.status(409).json({
       error: {
@@ -294,10 +427,20 @@ async function saveFlight(
   flightId?: string,
 ) {
   return prisma.$transaction(
-    async (tx) => {
-      const currentFlight = flightId
-        ? await tx.flight.findUnique({ where: { id: flightId } })
-        : null;
+async (tx) => {
+  // Serialize flight updates with aircraft assignment operations.
+  if (flightId) {
+    await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT "id"
+      FROM "Flight"
+      WHERE "id" = ${flightId}
+      FOR UPDATE
+    `;
+  }
+
+  const currentFlight = flightId
+    ? await tx.flight.findUnique({ where: { id: flightId } })
+    : null;
 
       if (flightId && !currentFlight) {
         throw new FlightApiError(404, "FLIGHT_NOT_FOUND", "Flight not found.");
@@ -526,6 +669,33 @@ const personnel = await tx.personnel.findMany({
           );
         }
       }
+
+// Revalidate the aircraft schedule before changing an assigned flight.
+if (currentFlight) {
+  const aircraftAssignment = await tx.flightAircraft.findUnique({
+    where: {
+      flightId: currentFlight.id,
+    },
+    select: {
+      aircraftId: true,
+    },
+  });
+
+  if (aircraftAssignment) {
+    await validateAircraftSchedule(
+      tx,
+      aircraftAssignment.aircraftId,
+      {
+        id: currentFlight.id,
+        departureDate: input.departureDate,
+        departureTime: input.departureTime,
+        originAirportId: origin.id,
+        destinationAirportId: destination.id,
+        status: currentFlight.status,
+      },
+    );
+  }
+}
 
       const data = {
         flightNo,
@@ -963,6 +1133,419 @@ router.post("/", requireTrustedOrigin, async (req, res, next) => {
   }
 });
 
+
+// POST /flights/:id/aircraft
+// Assign an aircraft and create the flight seat inventory.
+router.post(
+  "/:id/aircraft",
+  requireTrustedOrigin,
+  async (req, res, next) => {
+    try {
+      const flightId = getSingleRouteParam(req.params.id);
+
+      if (!flightId || flightId.length > 20) {
+        throw new FlightApiError(
+          400,
+          "INVALID_FLIGHT_ID",
+          "A valid flight ID is required.",
+        );
+      }
+
+      if (!isRecord(req.body)) {
+        throw new FlightApiError(
+          400,
+          "INVALID_BODY",
+          "A valid JSON object is required.",
+        );
+      }
+
+      const aircraftId = readString(req.body, "aircraftId");
+
+      if (
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+          aircraftId,
+        )
+      ) {
+        throw new FlightApiError(
+          400,
+          "INVALID_AIRCRAFT_ID",
+          "A valid aircraft ID is required.",
+        );
+      }
+
+      const result = await prisma.$transaction(
+        async (tx) => {
+          // Serialize concurrent assignment and flight update requests.
+          const lockedFlights = await tx.$queryRaw<Array<{ id: string }>>`
+            SELECT "id"
+            FROM "Flight"
+            WHERE "id" = ${flightId}
+            FOR UPDATE
+          `;
+
+          if (lockedFlights.length === 0) {
+            throw new FlightApiError(
+              404,
+              "FLIGHT_NOT_FOUND",
+              "Flight not found.",
+            );
+          }
+
+          const flight = await tx.flight.findUnique({
+            where: { id: flightId },
+            select: {
+              id: true,
+              status: true,
+              departureDate: true,
+              departureTime: true,
+              originAirportId: true,
+              destinationAirportId: true,
+            },
+          });
+
+          if (!flight) {
+            throw new FlightApiError(
+              404,
+              "FLIGHT_NOT_FOUND",
+              "Flight not found.",
+            );
+          }
+
+          if (!isEditable(flight)) {
+            throw new FlightApiError(
+              409,
+              "FLIGHT_LOCKED",
+              "Only future scheduled or delayed flights can receive an aircraft.",
+            );
+          }
+
+          if (
+            !flight.originAirportId ||
+            !flight.destinationAirportId
+          ) {
+            throw new FlightApiError(
+              422,
+              "INVALID_FLIGHT_ROUTE",
+              "The flight must have valid origin and destination airports.",
+            );
+          }
+
+          const existingAssignment =
+            await tx.flightAircraft.findUnique({
+              where: { flightId },
+              select: {
+                aircraftId: true,
+              },
+            });
+
+          if (existingAssignment) {
+            throw new FlightApiError(
+              409,
+              "AIRCRAFT_ALREADY_ASSIGNED",
+              "This flight already has an assigned aircraft.",
+            );
+          }
+
+          const aircraft = await tx.aircraft.findUnique({
+            where: { id: aircraftId },
+            select: {
+              id: true,
+              registration: true,
+              seats: {
+                select: {
+                  id: true,
+                  seatNumber: true,
+                },
+                orderBy: {
+                  seatNumber: "asc",
+                },
+              },
+            },
+          });
+
+          if (!aircraft) {
+            throw new AircraftScheduleError(
+              404,
+              "AIRCRAFT_NOT_FOUND",
+              "Aircraft not found.",
+            );
+          }
+
+          if (aircraft.seats.length === 0) {
+            throw new FlightApiError(
+              409,
+              "AIRCRAFT_SEAT_PLAN_REQUIRED",
+              "The aircraft must have a seat plan before assignment.",
+            );
+          }
+
+          await validateAircraftSchedule(tx, aircraftId, {
+            id: flight.id,
+            departureDate: flight.departureDate,
+            departureTime: flight.departureTime,
+            originAirportId: flight.originAirportId,
+            destinationAirportId: flight.destinationAirportId,
+            status: flight.status,
+          });
+
+          await tx.flightAircraft.create({
+            data: {
+              flightId,
+              aircraftId,
+            },
+          });
+
+          await tx.flightSeat.createMany({
+            data: aircraft.seats.map((seat) => ({
+              flightId,
+              aircraftSeatId: seat.id,
+            })),
+          });
+
+          return {
+            flightId,
+            aircraftId,
+            registration: aircraft.registration,
+            seatCount: aircraft.seats.length,
+          };
+        },
+        {
+          isolationLevel: "Serializable",
+        },
+      );
+
+      res.setHeader("Cache-Control", "no-store");
+
+      return res.status(201).json({
+        assignment: result,
+      });
+    } catch (error) {
+      if (error instanceof AircraftScheduleError) {
+        return res.status(error.status).json({
+          error: {
+            code: error.code,
+            message: error.message,
+          },
+        });
+      }
+
+      if (isPrismaCode(error, "P2002")) {
+        return res.status(409).json({
+          error: {
+            code: "AIRCRAFT_ASSIGNMENT_CONFLICT",
+            message: "The flight or aircraft assignment conflicts with another operation.",
+          },
+        });
+      }
+
+      if (isPrismaCode(error, "P2034")) {
+        return res.status(409).json({
+          error: {
+            code: "AIRCRAFT_ASSIGNMENT_CONFLICT",
+            message: "The aircraft schedule changed concurrently. Please retry.",
+          },
+        });
+      }
+
+      handleError(error, res, next);
+    }
+  },
+);
+
+
+// GET /flights/:id/fares
+// Retrieve the fare table for a flight.
+router.get("/:id/fares", async (req, res, next) => {
+  try {
+    const id = getSingleRouteParam(req.params.id);
+
+    if (!id || id.length > 20) {
+      throw new FlightApiError(
+        400,
+        "INVALID_FLIGHT_ID",
+        "A valid flight ID is required.",
+      );
+    }
+
+    const flight = await prisma.flight.findUnique({
+      where: { id },
+      select: { id: true },
+    });
+
+    if (!flight) {
+      throw new FlightApiError(
+        404,
+        "FLIGHT_NOT_FOUND",
+        "Flight not found.",
+      );
+    }
+
+    const fares = await prisma.flightFare.findMany({
+      where: { flightId: id },
+      orderBy: { cabinClass: "asc" },
+      select: {
+        id: true,
+        cabinClass: true,
+        adultPrice: true,
+        childPrice: true,
+        infantPrice: true,
+        currency: true,
+      },
+    });
+
+    res.setHeader("Cache-Control", "no-store");
+
+    return res.status(200).json({
+      flightId: id,
+      fares,
+    });
+  } catch (error) {
+    handleError(error, res, next);
+  }
+});
+
+// PUT /flights/:id/fares
+// Replace the fare table for a future flight.
+router.put(
+  "/:id/fares",
+  requireTrustedOrigin,
+  async (req, res, next) => {
+    try {
+      const id = getSingleRouteParam(req.params.id);
+
+      if (!id || id.length > 20) {
+        throw new FlightApiError(
+          400,
+          "INVALID_FLIGHT_ID",
+          "A valid flight ID is required.",
+        );
+      }
+
+      const input = parseFlightFareInput(req.body);
+
+      const fares = await prisma.$transaction(
+        async (tx) => {
+          // Serialize fare changes with booking creation.
+          await tx.$queryRaw<Array<{ id: string }>>`
+            SELECT "id"
+            FROM "Flight"
+            WHERE "id" = ${id}
+            FOR UPDATE
+          `;
+
+          const flight = await tx.flight.findUnique({
+            where: { id },
+            select: {
+              id: true,
+              status: true,
+              departureDate: true,
+              departureTime: true,
+            },
+          });
+
+          if (!flight) {
+            throw new FlightApiError(
+              404,
+              "FLIGHT_NOT_FOUND",
+              "Flight not found.",
+            );
+          }
+
+          if (!isEditable(flight)) {
+            throw new FlightApiError(
+              409,
+              "FLIGHT_LOCKED",
+              "Fares can only be changed for future scheduled or delayed flights.",
+            );
+          }
+
+          // Preserve prices for confirmed bookings and active pending bookings.
+          const now = new Date();
+
+          const activeBooking = await tx.booking.findFirst({
+            where: {
+              flights: {
+                some: {
+                  flightId: id,
+                },
+              },
+              OR: [
+                {
+                  status: "CONFIRMED",
+                },
+                {
+                  status: "PENDING",
+                  OR: [
+                    { expiresAt: null },
+                    { expiresAt: { gt: now } },
+                  ],
+                },
+              ],
+            },
+            select: {
+              id: true,
+            },
+          });
+
+          if (activeBooking) {
+            throw new FlightApiError(
+              409,
+              "FLIGHT_HAS_ACTIVE_BOOKINGS",
+              "Fares cannot be changed while active bookings exist for this flight.",
+            );
+          }
+
+          await tx.flightFare.deleteMany({
+            where: {
+              flightId: id,
+            },
+          });
+
+          await tx.flightFare.createMany({
+            data: input.fares.map((fare) => ({
+              flightId: id,
+              cabinClass: fare.cabinClass,
+              adultPrice: fare.adultPrice,
+              childPrice: fare.childPrice,
+              infantPrice: fare.infantPrice,
+              currency: input.currency,
+            })),
+          });
+
+          return tx.flightFare.findMany({
+            where: {
+              flightId: id,
+            },
+            orderBy: {
+              cabinClass: "asc",
+            },
+            select: {
+              id: true,
+              cabinClass: true,
+              adultPrice: true,
+              childPrice: true,
+              infantPrice: true,
+              currency: true,
+            },
+          });
+        },
+        {
+          isolationLevel: "Serializable",
+        },
+      );
+
+      res.setHeader("Cache-Control", "no-store");
+
+      return res.status(200).json({
+        flightId: id,
+        fares,
+      });
+    } catch (error) {
+      handleError(error, res, next);
+    }
+  },
+);
+
 // PUT /flights/:id
 router.put("/:id", requireTrustedOrigin, async (req, res, next) => {
   try {
@@ -1196,6 +1779,27 @@ router.patch("/:id/status", requireTrustedOrigin, async (req, res, next) => {
                       ? "Orta"
                       : "Düşük",
                 lastDecayTime: arrivalTime,
+              },
+            });
+          }
+
+          // Update the assigned aircraft location after arrival.
+          const aircraftAssignment = await tx.flightAircraft.findUnique({
+            where: {
+              flightId: flight.id,
+            },
+            select: {
+              aircraftId: true,
+            },
+          });
+
+          if (aircraftAssignment) {
+            await tx.aircraft.update({
+              where: {
+                id: aircraftAssignment.aircraftId,
+              },
+              data: {
+                currentAirportId: flight.destinationAirportId,
               },
             });
           }

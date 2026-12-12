@@ -1014,6 +1014,107 @@ flightPerformance: {
         required: ["name", "code"],
       },
 
+            PassengerFlightFare: {
+        type: "object",
+        properties: {
+          cabinClass: {
+            type: "string",
+            enum: ["ECONOMY", "BUSINESS", "FIRST"],
+          },
+          adultPrice: {
+            type: "string",
+            example: "1500.00",
+          },
+          childPrice: {
+            type: "string",
+            example: "1100.00",
+          },
+          infantPrice: {
+            type: "string",
+            example: "300.00",
+          },
+          currency: {
+            type: "string",
+            example: "TRY",
+          },
+          availableSeats: {
+            type: "integer",
+            minimum: 0,
+          },
+        },
+        required: [
+          "cabinClass",
+          "adultPrice",
+          "childPrice",
+          "infantPrice",
+          "currency",
+          "availableSeats",
+        ],
+      },
+
+            PassengerSeatStatus: {
+        type: "string",
+        enum: ["AVAILABLE", "HELD", "CONFIRMED"],
+      },
+
+      PassengerSeat: {
+        type: "object",
+        properties: {
+          flightSeatId: { type: "string", format: "uuid" },
+          seatNumber: { type: "string" },
+          rowNumber: { type: "integer" },
+          columnLetter: { type: "string" },
+          cabinClass: {
+            type: "string",
+            enum: ["ECONOMY", "BUSINESS", "FIRST"],
+          },
+          isExitRow: { type: "boolean" },
+          isExtraLegroom: { type: "boolean" },
+          status: {
+            $ref: "#/components/schemas/PassengerSeatStatus",
+          },
+        },
+        required: [
+          "flightSeatId",
+          "seatNumber",
+          "rowNumber",
+          "columnLetter",
+          "cabinClass",
+          "isExitRow",
+          "isExtraLegroom",
+          "status",
+        ],
+      },
+
+      PassengerSeatMapResponse: {
+        type: "object",
+        properties: {
+          flightId: { type: "string" },
+          seats: {
+            type: "array",
+            items: {
+              $ref: "#/components/schemas/PassengerSeat",
+            },
+          },
+          summary: {
+            type: "object",
+            properties: {
+              totalSeats: { type: "integer" },
+              availableSeats: { type: "integer" },
+              heldSeats: { type: "integer" },
+              confirmedSeats: { type: "integer" },
+            },
+            required: [
+              "totalSeats",
+              "availableSeats",
+              "heldSeats",
+              "confirmedSeats",
+            ],
+          },
+        },
+        required: ["flightId", "seats", "summary"],
+      },
+
       PassengerFlight: {
         type: "object",
         properties: {
@@ -1045,6 +1146,12 @@ flightPerformance: {
             type: "integer",
             nullable: true,
             minimum: 0,
+          },
+                    fares: {
+            type: "array",
+            items: {
+              $ref: "#/components/schemas/PassengerFlightFare",
+            },
           },
         },
         required: [
@@ -1269,7 +1376,78 @@ flightPerformance: {
         },
       },
     },
-        "/personnel": {
+
+    "/passenger/flights/{flightId}/seats": {
+      get: {
+        tags: ["Passenger"],
+        summary: "Get passenger flight seat map",
+        description:
+          "Returns the seat map for a bookable future flight, including seat positions, cabin classes, seat features and availability. Expired holds are treated as available. Requires an authenticated PASSENGER session.",
+        security: [{ sessionCookie: [] }],
+        parameters: [
+          {
+            name: "flightId",
+            in: "path",
+            required: true,
+            description: "Flight ID",
+            schema: {
+              type: "string",
+              maxLength: 20,
+            },
+          },
+        ],
+        responses: {
+          "200": {
+            description: "Flight seat map and availability summary",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/PassengerSeatMapResponse",
+                },
+              },
+            },
+          },
+          "400": {
+            description: "Invalid flight ID",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/ErrorResponse",
+                },
+              },
+            },
+          },
+          "401": {
+            description: "Authentication required",
+          },
+          "403": {
+            description: "PASSENGER role required",
+          },
+          "404": {
+            description: "Flight not found",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/ErrorResponse",
+                },
+              },
+            },
+          },
+          "409": {
+            description: "Flight is not available for booking",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/ErrorResponse",
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+
+    "/personnel": {
       get: {
         tags: ["Personnel"],
         summary: "List all personnel",
