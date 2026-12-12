@@ -2,7 +2,6 @@ import { prisma } from "../lib/prisma.js";
 
 const TERMINAL_STATUSES = ["ARRIVED", "CANCELLED"];
 const DECAY_PER_HOUR = 5;
-const TURNAROUND_MINUTES = 60;
 
 interface FlightOperationsScope {
   personnelIds?: string[];
@@ -136,9 +135,6 @@ where: {
   const operationMinute =
     today.getTime() + clock.currentMinutes * 60 * 1000;
 
-  const arrivalThreshold =
-    operationMinute - TURNAROUND_MINUTES * 60 * 1000;
-
   // 2. Find flights whose scheduled departure was over 60 minutes ago.
   const candidates = await prisma.flight.findMany({
 where: {
@@ -163,27 +159,21 @@ where: {
       candidate.departureTime,
     );
 
-    if (candidateDeparture >= arrivalThreshold) continue;
+    if (candidateDeparture > operationMinute) continue;
 
     // 3. Recheck and update each flight inside its own transaction.
     const arrived = await prisma.$transaction(
       async (tx) => {
+// Serialize arrival processing for this flight.
+await tx.$queryRaw<Array<{ id: string }>>`
+  SELECT "id"
+  FROM "Flight"
+  WHERE "id" = ${candidate.id}
+  FOR UPDATE
+`;
         const flight = await tx.flight.findUnique({
-          where: { id: candidate.id },
-          include: {
-            destinationAirport: {
-              select: {
-                id: true,
-                code: true,
-              },
-            },
-            crewAssignments: {
-              select: {
-                personnelId: true,
-              },
-            },
-          },
-        });
+  where: { id: candidate.id },
+});
 
         if (
           !flight ||
@@ -191,23 +181,78 @@ where: {
         ) {
           return false;
         }
+// Load related records sequentially to avoid concurrent
+// queries on the same interactive transaction connection.
+const destinationAirport = flight.destinationAirportId
+  ? await tx.airport.findUnique({
+      where: {
+        id: flight.destinationAirportId,
+      },
+      select: {
+        id: true,
+        code: true,
+      },
+    })
+  : null;
+
+const crewAssignments = await tx.flightCrewAssignment.findMany({
+  where: {
+    flightId: flight.id,
+  },
+  select: {
+    personnelId: true,
+  },
+});
+
+const aircraftAssignment = await tx.flightAircraft.findUnique({
+  where: {
+    flightId: flight.id,
+  },
+  select: {
+    aircraftId: true,
+  },
+});
 
         const departureTimestamp = getDepartureTimestamp(
           flight.departureDate,
           flight.departureTime,
         );
 
-        if (departureTimestamp >= arrivalThreshold) {
-          return false;
-        }
+if (
+  !flight.originAirportId ||
+  !flight.destinationAirportId
+) {
+  return false;
+}
+
+const routeDuration = await tx.routeDuration.findUnique({
+  where: {
+    originAirportId_destinationAirportId: {
+      originAirportId: flight.originAirportId,
+      destinationAirportId: flight.destinationAirportId,
+    },
+  },
+});
+
+// Never mark a flight as arrived without a configured route duration.
+if (!routeDuration || routeDuration.durationMinutes <= 0) {
+  return false;
+}
+
+const scheduledArrivalTimestamp =
+  departureTimestamp + routeDuration.durationMinutes * 60_000;
+
+if (scheduledArrivalTimestamp > operationMinute) {
+  return false;
+}
 
         const personnelIds = [
           ...new Set(
             [
               flight.pilotId,
-              ...flight.crewAssignments.map(
-                (assignment) => assignment.personnelId,
-              ),
+...crewAssignments.map(
+  (assignment) => assignment.personnelId,
+),
             ].filter(
               (id): id is string =>
                 typeof id === "string" && id.length > 0,
@@ -215,13 +260,13 @@ where: {
           ),
         ];
 
-        const destinationCode =
-          flight.destinationAirport?.code ??
-          flight.route.split(" > ")[1]?.trim();
+const destinationCode =
+  destinationAirport?.code ??
+  flight.route.split(" > ")[1]?.trim();
 
-        const destinationAirportId =
-          flight.destinationAirport?.id ??
-          flight.destinationAirportId;
+const destinationAirportId =
+  destinationAirport?.id ??
+  flight.destinationAirportId;
 
         if (personnelIds.length > 0 && destinationCode) {
           await tx.personnel.updateMany({
@@ -236,6 +281,16 @@ where: {
             },
           });
         }
+if (aircraftAssignment && flight.destinationAirportId) {
+  await tx.aircraft.update({
+    where: {
+      id: aircraftAssignment.aircraftId,
+    },
+    data: {
+      currentAirportId: flight.destinationAirportId,
+    },
+  });
+}
 
         await tx.flight.update({
           where: { id: flight.id },

@@ -1,0 +1,95 @@
+.passenger-airport-autocomplete {
+  position: relative;
+  min-width: 0;
+}
+
+.passenger-airport-autocomplete .form-label {
+  display: block;
+}
+
+.passenger-airport-autocomplete .input-group {
+  min-width: 0;
+}
+
+.passenger-airport-autocomplete .form-control {
+  min-width: 0;
+  font-size: 14px;
+  color: #334155;
+}
+
+.passenger-airport-autocomplete .input-group-text {
+  padding-left: 12px;
+  padding-right: 12px;
+}
+
+.passenger-airport-autocomplete .custom-dropdown,
+.passenger-app .custom-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 1050 !important;
+  max-height: 250px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  border: 1px solid #e2e8f0;
+  border-top: none;
+  border-radius: 0 0 12px 12px;
+  background: #ffffff;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+  list-style: none;
+}
+
+.passenger-app .custom-dropdown li {
+  display: flex;
+  align-items: center;
+  padding: 12px 15px;
+  border-bottom: 1px solid #f8fafc;
+  color: #475569;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.passenger-app .custom-dropdown li:hover,
+.passenger-app .custom-dropdown li.active {
+  padding-left: 20px;
+  background-color: #f1f5f9;
+  color: #2563eb;
+}
+
+.passenger-app .custom-dropdown li b {
+  margin-right: 5px;
+  color: #1e293b;
+  font-size: 1.05rem;
+}
+
+.passenger-app .custom-dropdown li small {
+  margin-left: auto;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.passenger-app .custom-dropdown li.text-muted {
+  cursor: default;
+}
+
+.passenger-app .custom-dropdown li.text-muted:hover {
+  padding-left: 15px;
+  background: #ffffff;
+  color: #6c757d;
+}
+
+.passenger-app .custom-dropdown::-webkit-scrollbar {
+  width: 6px;
+}
+
+.passenger-app .custom-dropdown::-webkit-scrollbar-track {
+  background: #f8fafc;
+}
+
+.passenger-app .custom-dropdown::-webkit-scrollbar-thumb {
+  border-radius: 10px;
+  background: #cbd5e1;
+}

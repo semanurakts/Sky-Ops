@@ -16,6 +16,11 @@ const openApiDocument = {
     { name: "Health", description: "API and database health checks" },
     { name: "Authentication", description: "Login, logout and current user" },
     {
+  name: "Passenger",
+  description:
+    "Passenger portal endpoints. Requires an authenticated PASSENGER session.",
+},
+    {
       name: "Admin",
       description: "Administrative user and personnel account management",
     },
@@ -930,6 +935,257 @@ flightPerformance: {
           "topRoutes",
         ],
       },
+            PassengerCountryOption: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          name: { type: "string" },
+        },
+        required: ["id", "name"],
+      },
+
+      PassengerCityOption: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          name: { type: "string" },
+          country: {
+            $ref: "#/components/schemas/PassengerCountryOption",
+          },
+        },
+        required: ["id", "name", "country"],
+      },
+
+      PassengerAirportOption: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          code: { type: "string" },
+          name: { type: "string" },
+          city: {
+            $ref: "#/components/schemas/PassengerCityOption",
+          },
+        },
+        required: ["id", "code", "name", "city"],
+      },
+
+      PassengerOptionsResponse: {
+        type: "object",
+        properties: {
+          airports: {
+            type: "array",
+            items: {
+              $ref: "#/components/schemas/PassengerAirportOption",
+            },
+          },
+        },
+        required: ["airports"],
+      },
+
+      PassengerFlightCity: {
+        type: "object",
+        properties: {
+          name: { type: "string" },
+        },
+        required: ["name"],
+      },
+
+      PassengerFlightAirport: {
+        type: "object",
+        nullable: true,
+        properties: {
+          id: { type: "string" },
+          code: { type: "string" },
+          name: { type: "string" },
+          city: {
+            $ref: "#/components/schemas/PassengerFlightCity",
+          },
+        },
+        required: ["id", "code", "name", "city"],
+      },
+
+      PassengerAirline: {
+        type: "object",
+        nullable: true,
+        properties: {
+          name: { type: "string" },
+          code: { type: "string" },
+        },
+        required: ["name", "code"],
+      },
+
+            PassengerFlightFare: {
+        type: "object",
+        properties: {
+          cabinClass: {
+            type: "string",
+            enum: ["ECONOMY", "BUSINESS", "FIRST"],
+          },
+          adultPrice: {
+            type: "string",
+            example: "1500.00",
+          },
+          childPrice: {
+            type: "string",
+            example: "1100.00",
+          },
+          infantPrice: {
+            type: "string",
+            example: "300.00",
+          },
+          currency: {
+            type: "string",
+            example: "TRY",
+          },
+          availableSeats: {
+            type: "integer",
+            minimum: 0,
+          },
+        },
+        required: [
+          "cabinClass",
+          "adultPrice",
+          "childPrice",
+          "infantPrice",
+          "currency",
+          "availableSeats",
+        ],
+      },
+
+            PassengerSeatStatus: {
+        type: "string",
+        enum: ["AVAILABLE", "HELD", "CONFIRMED"],
+      },
+
+      PassengerSeat: {
+        type: "object",
+        properties: {
+          flightSeatId: { type: "string", format: "uuid" },
+          seatNumber: { type: "string" },
+          rowNumber: { type: "integer" },
+          columnLetter: { type: "string" },
+          cabinClass: {
+            type: "string",
+            enum: ["ECONOMY", "BUSINESS", "FIRST"],
+          },
+          isExitRow: { type: "boolean" },
+          isExtraLegroom: { type: "boolean" },
+          status: {
+            $ref: "#/components/schemas/PassengerSeatStatus",
+          },
+        },
+        required: [
+          "flightSeatId",
+          "seatNumber",
+          "rowNumber",
+          "columnLetter",
+          "cabinClass",
+          "isExitRow",
+          "isExtraLegroom",
+          "status",
+        ],
+      },
+
+      PassengerSeatMapResponse: {
+        type: "object",
+        properties: {
+          flightId: { type: "string" },
+          seats: {
+            type: "array",
+            items: {
+              $ref: "#/components/schemas/PassengerSeat",
+            },
+          },
+          summary: {
+            type: "object",
+            properties: {
+              totalSeats: { type: "integer" },
+              availableSeats: { type: "integer" },
+              heldSeats: { type: "integer" },
+              confirmedSeats: { type: "integer" },
+            },
+            required: [
+              "totalSeats",
+              "availableSeats",
+              "heldSeats",
+              "confirmedSeats",
+            ],
+          },
+        },
+        required: ["flightId", "seats", "summary"],
+      },
+
+      PassengerFlight: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          flightNo: { type: "string" },
+          route: { type: "string" },
+          departureDate: {
+            type: "string",
+            format: "date",
+          },
+          departureTime: {
+            type: "string",
+            pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+          },
+          status: {
+            type: "string",
+            enum: ["SCHEDULED", "DELAYED"],
+          },
+          airline: {
+            $ref: "#/components/schemas/PassengerAirline",
+          },
+          originAirport: {
+            $ref: "#/components/schemas/PassengerFlightAirport",
+          },
+          destinationAirport: {
+            $ref: "#/components/schemas/PassengerFlightAirport",
+          },
+          durationMinutes: {
+            type: "integer",
+            nullable: true,
+            minimum: 0,
+          },
+                    fares: {
+            type: "array",
+            items: {
+              $ref: "#/components/schemas/PassengerFlightFare",
+            },
+          },
+        },
+        required: [
+          "id",
+          "flightNo",
+          "route",
+          "departureDate",
+          "departureTime",
+          "status",
+          "airline",
+          "originAirport",
+          "destinationAirport",
+          "durationMinutes",
+        ],
+      },
+
+      PassengerFlightSearchResponse: {
+        type: "object",
+        properties: {
+          outboundFlights: {
+            type: "array",
+            items: {
+              $ref: "#/components/schemas/PassengerFlight",
+            },
+          },
+          returnFlights: {
+            type: "array",
+            items: {
+              $ref: "#/components/schemas/PassengerFlight",
+            },
+          },
+        },
+        required: ["outboundFlights", "returnFlights"],
+      },
       ArchiveFlight: {
         type: "object",
         properties: {
@@ -1000,7 +1256,198 @@ flightPerformance: {
     },
   },
   paths: {
-        "/personnel": {
+        "/passenger/options": {
+      get: {
+        tags: ["Passenger"],
+        summary: "Get passenger portal options",
+        description:
+          "Returns available airports with their city and country information. Requires an authenticated PASSENGER session. Operational personnel data is not exposed.",
+        security: [{ sessionCookie: [] }],
+        responses: {
+          "200": {
+            description: "Passenger airport options",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/PassengerOptionsResponse",
+                },
+              },
+            },
+          },
+          "401": {
+            description: "Authentication required",
+          },
+          "403": {
+            description: "PASSENGER role required",
+          },
+        },
+      },
+    },
+
+    "/passenger/flights": {
+      get: {
+        tags: ["Passenger"],
+        summary: "Search passenger flights",
+        description:
+          "Searches future SCHEDULED and DELAYED flights between different cities. Return flights are included when returnDate is supplied. Operational personnel and gate information are not exposed. Requires an authenticated PASSENGER session.",
+        security: [{ sessionCookie: [] }],
+        parameters: [
+          {
+            name: "originAirportId",
+            in: "query",
+            required: true,
+            description: "Departure airport ID",
+            schema: {
+              type: "string",
+              maxLength: 20,
+            },
+          },
+          {
+            name: "destinationAirportId",
+            in: "query",
+            required: true,
+            description: "Destination airport ID",
+            schema: {
+              type: "string",
+              maxLength: 20,
+            },
+          },
+          {
+            name: "departureDate",
+            in: "query",
+            required: true,
+            description: "Departure date",
+            schema: {
+              type: "string",
+              format: "date",
+              example: "2027-01-15",
+            },
+          },
+          {
+            name: "returnDate",
+            in: "query",
+            required: false,
+            description: "Optional return date; cannot precede departureDate",
+            schema: {
+              type: "string",
+              format: "date",
+              example: "2027-01-20",
+            },
+          },
+        ],
+        responses: {
+          "200": {
+            description: "Outbound and return flight search results",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/PassengerFlightSearchResponse",
+                },
+              },
+            },
+          },
+          "400": {
+            description:
+              "Missing search fields, invalid route or invalid dates",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/ErrorResponse",
+                },
+              },
+            },
+          },
+          "401": {
+            description: "Authentication required",
+          },
+          "403": {
+            description: "PASSENGER role required",
+          },
+          "404": {
+            description: "One or both airports could not be found",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/ErrorResponse",
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+
+    "/passenger/flights/{flightId}/seats": {
+      get: {
+        tags: ["Passenger"],
+        summary: "Get passenger flight seat map",
+        description:
+          "Returns the seat map for a bookable future flight, including seat positions, cabin classes, seat features and availability. Expired holds are treated as available. Requires an authenticated PASSENGER session.",
+        security: [{ sessionCookie: [] }],
+        parameters: [
+          {
+            name: "flightId",
+            in: "path",
+            required: true,
+            description: "Flight ID",
+            schema: {
+              type: "string",
+              maxLength: 20,
+            },
+          },
+        ],
+        responses: {
+          "200": {
+            description: "Flight seat map and availability summary",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/PassengerSeatMapResponse",
+                },
+              },
+            },
+          },
+          "400": {
+            description: "Invalid flight ID",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/ErrorResponse",
+                },
+              },
+            },
+          },
+          "401": {
+            description: "Authentication required",
+          },
+          "403": {
+            description: "PASSENGER role required",
+          },
+          "404": {
+            description: "Flight not found",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/ErrorResponse",
+                },
+              },
+            },
+          },
+          "409": {
+            description: "Flight is not available for booking",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/ErrorResponse",
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+
+    "/personnel": {
       get: {
         tags: ["Personnel"],
         summary: "List all personnel",

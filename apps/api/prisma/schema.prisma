@@ -62,6 +62,7 @@ model Airport {
   routesTo   RouteDuration[] @relation("RouteDestination")
 
   currentPersonnel Personnel[] @relation("PersonnelCurrentAirport")
+  currentAircraft  Aircraft[]  @relation("AircraftCurrentAirport")
 }
 
 model Personnel {
@@ -124,6 +125,11 @@ model Flight {
 
   crewAssignments FlightCrewAssignment[]
 
+  aircraftAssignment FlightAircraft?
+  flightSeats        FlightSeat[]
+  fares              FlightFare[]
+  bookingFlights     BookingFlight[]
+
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
@@ -166,6 +172,45 @@ enum UserRole {
   PASSENGER
 }
 
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  EXPIRED
+}
+
+enum PaymentMethod {
+  SIMULATED
+}
+
+enum PaymentStatus {
+  SUCCEEDED
+  FAILED
+}
+
+enum BookingPassengerType {
+  ADULT
+  CHILD
+  INFANT
+}
+
+enum CabinClass {
+  ECONOMY
+  BUSINESS
+  FIRST
+}
+
+enum BookingLegType {
+  OUTBOUND
+  RETURN
+}
+
+enum BookingSeatStatus {
+  HELD
+  CONFIRMED
+  RELEASED
+}
+
 model User {
   id           String   @id @default(uuid()) @db.Uuid
   email        String   @unique @db.VarChar(254)
@@ -177,6 +222,7 @@ model User {
   personnel   Personnel? @relation("PersonnelUser", fields: [personnelId], references: [id], onDelete: SetNull)
 
   sessions Session[]
+  bookings Booking[]
 
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
@@ -197,4 +243,172 @@ model Session {
 
   @@index([userId, revokedAt])
   @@index([expiresAt])
+}
+
+model Aircraft {
+  id               String  @id @default(uuid()) @db.Uuid
+  registration     String  @unique @db.VarChar(20)
+  manufacturer     String  @db.VarChar(80)
+  model            String  @db.VarChar(80)
+  isActive         Boolean @default(true)
+  currentAirportId String? @db.VarChar(20)
+
+  currentAirport Airport? @relation("AircraftCurrentAirport", fields: [currentAirportId], references: [id], onDelete: SetNull)
+
+  seats             AircraftSeat[]
+  flightAssignments FlightAircraft[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([currentAirportId])
+}
+
+model AircraftSeat {
+  id             String     @id @default(uuid()) @db.Uuid
+  aircraftId     String     @db.Uuid
+  seatNumber     String     @db.VarChar(5)
+  rowNumber      Int
+  columnLetter   String     @db.VarChar(2)
+  cabinClass     CabinClass
+  isExitRow      Boolean    @default(false)
+  isExtraLegroom Boolean    @default(false)
+
+  aircraft    Aircraft     @relation(fields: [aircraftId], references: [id], onDelete: Cascade)
+  flightSeats FlightSeat[]
+
+  @@unique([aircraftId, seatNumber])
+  @@index([aircraftId, cabinClass])
+}
+
+model FlightAircraft {
+  flightId   String   @id @db.VarChar(20)
+  aircraftId String   @db.Uuid
+  assignedAt DateTime @default(now()) @db.Timestamptz(3)
+
+  flight   Flight   @relation(fields: [flightId], references: [id], onDelete: Cascade)
+  aircraft Aircraft @relation(fields: [aircraftId], references: [id], onDelete: Restrict)
+
+  @@index([aircraftId])
+}
+
+model FlightSeat {
+  id             String @id @default(uuid()) @db.Uuid
+  flightId       String @db.VarChar(20)
+  aircraftSeatId String @db.Uuid
+
+  flight       Flight        @relation(fields: [flightId], references: [id], onDelete: Cascade)
+  aircraftSeat AircraftSeat  @relation(fields: [aircraftSeatId], references: [id], onDelete: Restrict)
+  bookingSeats BookingSeat[]
+
+  @@unique([flightId, aircraftSeatId])
+  @@index([flightId])
+}
+
+model FlightFare {
+  id          String     @id @default(uuid()) @db.Uuid
+  flightId    String     @db.VarChar(20)
+  cabinClass  CabinClass
+  adultPrice  Decimal    @db.Decimal(10, 2)
+  childPrice  Decimal    @db.Decimal(10, 2)
+  infantPrice Decimal    @db.Decimal(10, 2)
+  currency    String     @default("TRY") @db.VarChar(3)
+
+  flight Flight @relation(fields: [flightId], references: [id], onDelete: Cascade)
+
+  @@unique([flightId, cabinClass])
+  @@index([flightId])
+}
+
+model Booking {
+  id               String        @id @default(uuid()) @db.Uuid
+  bookingReference String        @unique @db.VarChar(20)
+  userId           String        @db.Uuid
+  status           BookingStatus @default(PENDING)
+  contactEmail     String        @db.VarChar(254)
+  contactPhone     String?       @db.VarChar(30)
+  currency         String        @default("TRY") @db.VarChar(3)
+  totalAmount      Decimal       @default(0) @db.Decimal(10, 2)
+  expiresAt        DateTime?     @db.Timestamptz(3)
+  confirmedAt      DateTime?     @db.Timestamptz(3)
+  cancelledAt      DateTime?     @db.Timestamptz(3)
+
+  user       User               @relation(fields: [userId], references: [id], onDelete: Restrict)
+  passengers BookingPassenger[]
+  flights    BookingFlight[]
+  payments   Payment[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([userId, status])
+  @@index([status, expiresAt])
+}
+
+model Payment {
+  id                   String        @id @default(uuid()) @db.Uuid
+  bookingId            String        @db.Uuid
+  amount               Decimal       @db.Decimal(10, 2)
+  currency             String        @db.VarChar(3)
+  method               PaymentMethod @default(SIMULATED)
+  status               PaymentStatus
+  transactionReference String        @unique @db.VarChar(40)
+  failureReason        String?       @db.VarChar(255)
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([bookingId, createdAt])
+}
+
+model BookingPassenger {
+  id          String               @id @default(uuid()) @db.Uuid
+  bookingId   String               @db.Uuid
+  type        BookingPassengerType
+  firstName   String               @db.VarChar(80)
+  lastName    String               @db.VarChar(80)
+  dateOfBirth DateTime             @db.Date
+
+  booking      Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  bookingSeats BookingSeat[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([bookingId])
+}
+
+model BookingFlight {
+  id         String         @id @default(uuid()) @db.Uuid
+  bookingId  String         @db.Uuid
+  flightId   String         @db.VarChar(20)
+  legType    BookingLegType
+  cabinClass CabinClass
+  fareAmount Decimal        @db.Decimal(10, 2)
+
+  booking Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  flight  Flight        @relation(fields: [flightId], references: [id], onDelete: Restrict)
+  seats   BookingSeat[]
+
+  @@unique([bookingId, legType])
+  @@index([flightId])
+}
+
+model BookingSeat {
+  id                 String            @id @default(uuid()) @db.Uuid
+  bookingFlightId    String            @db.Uuid
+  bookingPassengerId String            @db.Uuid
+  flightSeatId       String            @db.Uuid
+  status             BookingSeatStatus @default(HELD)
+  holdExpiresAt      DateTime?         @db.Timestamptz(3)
+
+  bookingFlight    BookingFlight    @relation(fields: [bookingFlightId], references: [id], onDelete: Cascade)
+  bookingPassenger BookingPassenger @relation(fields: [bookingPassengerId], references: [id], onDelete: Cascade)
+  flightSeat       FlightSeat       @relation(fields: [flightSeatId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([flightSeatId])
+  @@index([bookingFlightId, bookingPassengerId])
+  @@index([status, holdExpiresAt])
 }

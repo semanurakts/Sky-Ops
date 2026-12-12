@@ -13,6 +13,7 @@ import openApiDocument from "./docs/openapi.js";
 import healthRouter from "./routes/health.routes.js";
 import authRouter from "./routes/auth.routes.js";
 import adminUsersRouter from "./routes/admin-users.routes.js";
+import aircraftRouter from "./routes/aircraft.routes.js";
 import dashboardRouter from "./routes/dashboard.routes.js";
 import dashboardFlightsRouter from "./routes/dashboard-flights.routes.js";
 import flightsRouter from "./routes/flights.routes.js";
@@ -21,6 +22,7 @@ import { requireSession } from "./middleware/session.middleware.js";
 import { requireRole } from "./middleware/require-role.middleware.js";
 import reportsRouter from "./routes/reports.routes.js";
 import archiveRouter from "./routes/archive.routes.js";
+import passengerRouter from "./routes/passenger.routes.js";
 
 const app = express();
 
@@ -89,7 +91,13 @@ app.use(
   requireRole("ADMIN"),
   adminUsersRouter,
 );
-
+// Aircraft fleet management: authenticated Admin users only.
+app.use(
+  "/admin/aircraft",
+  requireSession,
+  requireRole("ADMIN"),
+  aircraftRouter,
+);
 // Personnel management: authenticated Admin users only.
 app.use(
   "/personnel",
@@ -135,6 +143,14 @@ app.use(
   requireSession,
   requireRole("ADMIN", "STAFF"),
   dashboardRouter,
+);
+
+// Passenger flight search: authenticated Passenger users only.
+app.use(
+  "/passenger",
+  requireSession,
+  requireRole("PASSENGER"),
+  passengerRouter,
 );
 
 // Not found handler.

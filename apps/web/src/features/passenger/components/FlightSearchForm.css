@@ -1,0 +1,116 @@
+/* Legacy SkyOps passenger search form */
+
+.passenger-app #globalFilterInput {
+  padding: 12px 15px;
+  background-color: #f8fafc;
+  font-size: 1.1rem;
+}
+
+.passenger-app #globalFilterInput:focus {
+  background-color: #ffffff;
+}
+
+.passenger-global-filter-row {
+  position: relative;
+  z-index: 200;
+}
+
+.passenger-search-fields {
+  position: relative;
+  z-index: 50;
+}
+
+.passenger-search-fields > .col,
+.passenger-search-fields > .col-auto {
+  min-width: 0;
+}
+
+.passenger-search-fields .input-group {
+  min-width: 0;
+}
+
+.passenger-search-fields .form-control {
+  min-width: 0;
+  font-size: 0.9rem;
+}
+
+.passenger-search-fields .flatpickr-input[readonly] {
+  background-color: transparent !important;
+  cursor: pointer;
+}
+
+.passenger-search-fields .passenger-cabin-column .input-group-text {
+  color: #94a3b8;
+}
+
+.passenger-search-fields #searchClassText {
+  border-left: none;
+  cursor: pointer;
+}
+
+.passenger-search-fields #searchClassDropdown {
+  border-top: 1px solid #e2e8f0;
+  border-radius: 12px;
+}
+
+.passenger-search-fields #searchClassDropdown li i {
+  color: #94a3b8;
+}
+
+.passenger-search-fields #searchClassDropdown li b {
+  font-weight: 700;
+}
+
+/* Original search button */
+
+.passenger-app .btn-search {
+  width: 100%;
+  padding: 12px;
+  border: 0;
+  border-radius: 8px;
+  background-color: #3b82f6;
+  color: #ffffff;
+  font-weight: 700;
+  transition: all 0.3s;
+}
+
+.passenger-app .btn-search:hover:not(:disabled) {
+  background-color: #2563eb;
+  color: #ffffff;
+  transform: translateY(-2px);
+}
+
+.passenger-app .btn-search:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.passenger-search-button-column {
+  min-width: 105px;
+}
+
+/* Responsive form */
+
+@media (max-width: 991.98px) {
+  .passenger-search-fields > .col,
+  .passenger-search-fields > .col-auto {
+    flex: 0 0 50%;
+    max-width: 50%;
+  }
+
+  .passenger-search-button-column {
+    flex-grow: 1 !important;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .passenger-search-fields > .col,
+  .passenger-search-fields > .col-auto {
+    flex: 0 0 100%;
+    max-width: 100%;
+  }
+
+  .passenger-search-fields .passenger-search-button-column {
+    flex: 0 0 100%;
+  }
+}
