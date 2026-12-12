@@ -1,184 +1,411 @@
+import { useEffect, useState } from "react";
 
-import { useState } from "react";
 import { useAuth } from "../auth/useAuth";
+
+import FlightSearchForm from "./components/FlightSearchForm";
+import FlightResults from "./components/FlightResults";
+
+import {
+  getPassengerOptions,
+  searchPassengerFlights,
+} from "./passenger.api";
+
+import type {
+  PassengerAirportOption,
+  PassengerFlightSearchParams,
+  PassengerFlightSearchResponse,
+} from "./passenger.types";
+
 import "./PassengerHomePage.css";
 
-const CURRENT_YEAR = new Date().getFullYear();
+type PassengerLanguage = "tr" | "en";
 
 function PassengerHomePage() {
   const { user, logout } = useAuth();
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const [errorMessage, setErrorMessage] = useState("");
 
-  async function handleLogout() {
+  const [language, setLanguage] = useState<PassengerLanguage>(() => {
+    return localStorage.getItem("skyops-language") === "en" ? "en" : "tr";
+  });
+
+  const [airports, setAirports] = useState<PassengerAirportOption[]>([]);
+  const [isLoadingAirports, setIsLoadingAirports] = useState(true);
+  const [isSearching, setIsSearching] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  const [results, setResults] =
+    useState<PassengerFlightSearchResponse | null>(null);
+
+  const [searchParams, setSearchParams] =
+    useState<PassengerFlightSearchParams | null>(null);
+
+  const [pageError, setPageError] = useState("");
+  const [pageNotice, setPageNotice] = useState("");
+
+  const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
+
+  const tr = language === "tr";
+  const passengerName = user?.email?.split("@")[0] || "Yolcu";
+
+  useEffect(() => {
+    localStorage.setItem("skyops-language", language);
+  }, [language]);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    void getPassengerOptions()
+      .then((response) => {
+        if (isMounted) {
+          setAirports(response.airports);
+        }
+      })
+      .catch((error: unknown) => {
+        if (isMounted) {
+          setPageError(
+            error instanceof Error
+              ? error.message
+              : "Havalimanı bilgileri yüklenemedi.",
+          );
+        }
+      })
+      .finally(() => {
+        if (isMounted) {
+          setIsLoadingAirports(false);
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  async function handleSearch(
+    params: PassengerFlightSearchParams,
+  ): Promise<void> {
+    setIsSearching(true);
+    setPageError("");
+    setPageNotice("");
+    setResults(null);
+    setSearchParams(params);
+
+    try {
+      const response = await searchPassengerFlights(params);
+      setResults(response);
+    } catch (error) {
+      setPageError(
+        error instanceof Error ? error.message : "Uçuş araması başarısız.",
+      );
+    } finally {
+      setIsSearching(false);
+    }
+  }
+
+  async function handleLogout(): Promise<void> {
     if (isLoggingOut) return;
 
     setIsLoggingOut(true);
-    setErrorMessage("");
+    setPageError("");
 
     try {
       await logout();
       window.location.assign("/");
     } catch (error) {
-      setErrorMessage(
-        error instanceof Error
-          ? error.message
-          : "Logout failed.",
+      setPageError(
+        error instanceof Error ? error.message : "Çıkış yapılamadı.",
       );
       setIsLoggingOut(false);
+      setShowLogoutModal(false);
     }
   }
 
-  const emailInitial = (user?.email?.[0] ?? "P").toUpperCase();
+  function showPendingFeature(feature: string) {
+    setIsAccountMenuOpen(false);
+    setPageNotice(
+      tr
+        ? `${feature} ekranı henüz yeni sisteme aktarılmadı.`
+        : `${feature} has not been migrated to the new system yet.`,
+    );
+  }
 
   return (
     <div className="passenger-app">
-      <header className="passenger-header">
-        <a href="/passenger" className="passenger-brand">
-          <span className="passenger-brand-icon">
-            <i className="fa-solid fa-plane-departure" />
-          </span>
+      {/* ORIGINAL PASSENGER NAVBAR */}
+      <nav className="passenger-navbar">
+        <div className="container d-flex justify-content-between align-items-center position-relative">
+          <a href="/passenger" className="brand-logo">
+            <i className="fas fa-plane" aria-hidden="true" />
+            {" "}SkyOps
+          </a>
 
-          <span>
-            <strong>SkyOps</strong>
-            <small>PASSENGER PORTAL</small>
-          </span>
-        </a>
+          <div className="d-flex align-items-center passenger-navbar-actions">
+            <button
+              type="button"
+              className="btn btn-outline-primary rounded-pill fw-semibold px-3 me-3"
+              onClick={() => showPendingFeature("Biletlerim")}
+            >
+              <i className="fas fa-ticket-alt me-1" aria-hidden="true" />
+              <span>{tr ? "Biletlerim" : "My Tickets"}</span>
+            </button>
 
-        <div className="passenger-header-account">
-          <div className="passenger-avatar">
-            {emailInitial}
+            <div className="d-flex align-items-center gap-2">
+              <div
+                className="dropdown"
+                onBlur={(event) => {
+                  if (
+                    !event.currentTarget.contains(
+                      event.relatedTarget as Node | null,
+                    )
+                  ) {
+                    setIsAccountMenuOpen(false);
+                  }
+                }}
+              >
+                <button
+                  className="btn btn-light rounded-pill dropdown-toggle fw-bold border shadow-sm px-3"
+                  type="button"
+                  aria-expanded={isAccountMenuOpen}
+                  onClick={() =>
+                    setIsAccountMenuOpen((current) => !current)
+                  }
+                >
+                  <i
+                    className="fas fa-user-circle text-primary me-1 fs-5 align-middle"
+                    aria-hidden="true"
+                  />
+                  <span>{passengerName}</span>
+                </button>
+
+                <ul
+                  className={`dropdown-menu dropdown-menu-end shadow-lg border-0 mt-2 ${
+                    isAccountMenuOpen ? "show" : ""
+                  }`}
+                  style={{
+                    borderRadius: "12px",
+                    display: isAccountMenuOpen ? "block" : "none",
+                  }}
+                >
+                  <li>
+                    <h6 className="dropdown-header text-muted">
+                      {tr ? "Hesabım" : "My Account"}
+                    </h6>
+                  </li>
+
+                  <li>
+                    <button
+                      type="button"
+                      className="dropdown-item fw-medium py-2"
+                      onClick={() => showPendingFeature("Profil")}
+                    >
+                      <i className="fas fa-user-edit me-2 text-secondary" />
+                      {tr ? "Profili Düzenle" : "Edit Profile"}
+                    </button>
+                  </li>
+
+                  <li>
+                    <button
+                      type="button"
+                      className="dropdown-item fw-medium py-2"
+                      onClick={() => showPendingFeature("Ayarlar")}
+                    >
+                      <i className="fas fa-cog me-2 text-secondary" />
+                      {tr ? "Ayarlar" : "Settings"}
+                    </button>
+                  </li>
+
+                  <li>
+                    <hr className="dropdown-divider" />
+                  </li>
+
+                  <li>
+                    <button
+                      type="button"
+                      className="dropdown-item fw-bold text-danger py-2"
+                      onClick={() => {
+                        setIsAccountMenuOpen(false);
+                        setShowLogoutModal(true);
+                      }}
+                    >
+                      <i className="fas fa-sign-out-alt me-2" />
+                      {tr ? "Çıkış Yap" : "Log Out"}
+                    </button>
+                  </li>
+                </ul>
+              </div>
+
+              <div className="d-flex bg-white border rounded-pill shadow-sm passenger-language-toggle">
+                <button
+                  id="btnLangTR"
+                  type="button"
+                  className={`btn btn-sm rounded-pill px-2 fw-bold ${
+                    tr ? "active" : ""
+                  }`}
+                  onClick={() => setLanguage("tr")}
+                  aria-pressed={tr}
+                >
+                  TR
+                </button>
+
+                <button
+                  id="btnLangEN"
+                  type="button"
+                  className={`btn btn-sm rounded-pill px-2 fw-bold ${
+                    !tr ? "active" : ""
+                  }`}
+                  onClick={() => setLanguage("en")}
+                  aria-pressed={!tr}
+                >
+                  EN
+                </button>
+              </div>
+            </div>
           </div>
-
-          <div className="passenger-account-details">
-            <small>Signed in as</small>
-            <strong>{user?.email}</strong>
-          </div>
-
-          <button
-            type="button"
-            className="passenger-logout-button"
-            onClick={() => void handleLogout()}
-            disabled={isLoggingOut}
-          >
-            <i className="fa-solid fa-right-from-bracket" />
-            <span>{isLoggingOut ? "Signing out..." : "Sign out"}</span>
-          </button>
         </div>
-      </header>
+      </nav>
 
-      <main className="passenger-main">
-        <section className="passenger-hero">
-          <div className="passenger-hero-content">
-            <span className="passenger-eyebrow">
-              <i className="fa-solid fa-compass" />
-              YOUR TRAVEL SPACE
-            </span>
+      {/* ORIGINAL HERO SECTION */}
+      <section className="hero-section">
+        <div className="container">
+          <h1 className="hero-title">
+            {tr
+              ? "Dünyayı Keşfetmeye Hazır Mısın?"
+              : "Ready to Explore the World?"}
+          </h1>
 
-            <h1>
-              Your next journey
-              <br />
-              starts here.
-            </h1>
+          <p className="hero-subtitle">
+            {tr
+              ? "Yüzlerce nokta, 3 farklı kabin sınıfı ve kusursuz yolculuk deneyimi."
+              : "Hundreds of destinations, 3 cabin classes, and a flawless travel experience."}
+          </p>
+        </div>
+      </section>
 
-            <p>
-              Welcome to SkyOps. Your passenger account is active.
-              Your travel experience will be managed from this space.
-            </p>
-
-            <span className="passenger-active-badge">
-              <span />
-              Account active
-            </span>
-          </div>
-
-          <div className="passenger-hero-art" aria-hidden="true">
-            <div className="passenger-orbit orbit-one" />
-            <div className="passenger-orbit orbit-two" />
-            <div className="passenger-plane">
-              <i className="fa-solid fa-plane" />
+      {/* ORIGINAL SEARCH PANEL POSITION */}
+      <div className="container">
+        <div className="search-container">
+          {isLoadingAirports ? (
+            <div className="text-center py-3">
+              <i className="fas fa-spinner fa-spin text-primary me-2" />
+              {tr
+                ? "Havalimanları yükleniyor..."
+                : "Loading airports..."}
             </div>
-            <span className="passenger-art-label">SKYOPS</span>
-          </div>
-        </section>
+          ) : airports.length > 0 ? (
+            <FlightSearchForm
+              airports={airports}
+              language={language}
+              isSearching={isSearching}
+              onSearch={handleSearch}
+            />
+          ) : (
+            <div className="alert alert-danger mb-0">
+              {tr
+                ? "Havalimanı bilgileri yüklenemedi."
+                : "Airport information could not be loaded."}
+            </div>
+          )}
+        </div>
+      </div>
 
-        <section className="passenger-section">
-          <div className="passenger-section-heading">
-            <div>
-              <span className="passenger-section-eyebrow">
-                PASSENGER SERVICES
-              </span>
-              <h2>Explore your travel</h2>
-              <p>
-                Your travel tools will be available here as the passenger
-                portal is developed.
+      {/* ORIGINAL FLIGHT RESULTS AREA */}
+      <div className="container">
+        <div id="flightResults">
+          {pageError && (
+            <div className="alert alert-danger" role="alert">
+              <i className="fas fa-exclamation-circle me-2" />
+              {pageError}
+            </div>
+          )}
+
+          {pageNotice && (
+            <div className="alert alert-info" role="status">
+              {pageNotice}
+            </div>
+          )}
+
+          {isSearching && (
+            <div className="text-center py-5">
+              <i className="fas fa-spinner fa-spin fa-2x text-primary" />
+              <p className="mt-2 text-muted">
+                {tr ? "Uçuşlar aranıyor..." : "Searching for flights..."}
               </p>
             </div>
-          </div>
+          )}
 
-          <div className="passenger-service-grid">
-            <article className="passenger-service-card">
-              <div className="passenger-service-icon">
-                <i className="fa-solid fa-magnifying-glass" />
+          {results && searchParams && (
+            <FlightResults
+              results={results}
+              language={language}
+              isRoundTrip={Boolean(searchParams.returnDate)}
+            />
+          )}
+        </div>
+      </div>
+
+      {/* ORIGINAL LOGOUT CONFIRMATION MODAL */}
+      {showLogoutModal && (
+        <div
+          className="modal passenger-modal-backdrop show"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="logoutModalTitle"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setShowLogoutModal(false);
+            }
+          }}
+        >
+          <div className="modal-dialog modal-dialog-centered modal-sm">
+            <div
+              className="modal-content border-0 shadow"
+              style={{ borderRadius: "16px" }}
+            >
+              <div className="modal-body text-center p-4">
+                <div className="mb-3">
+                  <i className="fas fa-sign-out-alt fa-3x text-danger opacity-75" />
+                </div>
+
+                <h5
+                  id="logoutModalTitle"
+                  className="fw-bold mb-2 text-dark"
+                >
+                  {tr ? "Çıkış Yapılıyor" : "Logging Out"}
+                </h5>
+
+                <p className="text-muted mb-4">
+                  {tr
+                    ? "Hesabınızdan çıkış yapmak istediğinize emin misiniz?"
+                    : "Are you sure you want to log out of your account?"}
+                </p>
+
+                <div className="d-flex justify-content-center gap-2">
+                  <button
+                    type="button"
+                    className="btn btn-light fw-semibold px-4"
+                    disabled={isLoggingOut}
+                    onClick={() => setShowLogoutModal(false)}
+                  >
+                    {tr ? "İptal" : "Cancel"}
+                  </button>
+
+                  <button
+                    type="button"
+                    className="btn btn-danger fw-semibold px-4"
+                    disabled={isLoggingOut}
+                    onClick={() => void handleLogout()}
+                  >
+                    {isLoggingOut
+                      ? "..."
+                      : tr
+                        ? "Çıkış Yap"
+                        : "Log Out"}
+                  </button>
+                </div>
               </div>
-              <span className="passenger-service-status">Coming soon</span>
-              <h3>Search flights</h3>
-              <p>
-                Discover available flights and explore destinations.
-              </p>
-            </article>
-
-            <article className="passenger-service-card">
-              <div className="passenger-service-icon">
-                <i className="fa-solid fa-ticket" />
-              </div>
-              <span className="passenger-service-status">Coming soon</span>
-              <h3>My bookings</h3>
-              <p>
-                Review and manage your upcoming journeys.
-              </p>
-            </article>
-
-            <article className="passenger-service-card">
-              <div className="passenger-service-icon">
-                <i className="fa-solid fa-plane-circle-check" />
-              </div>
-              <span className="passenger-service-status">Coming soon</span>
-              <h3>My tickets</h3>
-              <p>
-                Access your tickets and boarding information.
-              </p>
-            </article>
+            </div>
           </div>
-        </section>
-
-        <section className="passenger-account-panel">
-          <div className="passenger-account-panel-icon">
-            <i className="fa-solid fa-shield-halved" />
-          </div>
-
-          <div>
-            <span>YOUR ACCOUNT</span>
-            <h2>Passenger account</h2>
-            <p>{user?.email}</p>
-          </div>
-
-          <span className="passenger-role-label">
-            PASSENGER
-          </span>
-        </section>
-
-        {errorMessage && (
-          <div className="passenger-error" role="alert">
-            {errorMessage}
-          </div>
-        )}
-
-        <footer className="passenger-footer">
-          <span>© {CURRENT_YEAR} SkyOps</span>
-          <span>Passenger Portal</span>
-        </footer>
-      </main>
+        </div>
+      )}
     </div>
   );
 }

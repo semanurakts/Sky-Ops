@@ -17,7 +17,8 @@
     "test:flights": "tsx --test src/routes/flights.routes.test.ts",
     "test:personnel": "tsx --test src/routes/personnel.routes.test.ts",
     "test:reports": "tsx --test src/routes/reports.routes.test.ts",
-    "test:archive": "tsx --test src/routes/archive.routes.test.ts"
+    "test:archive": "tsx --test src/routes/archive.routes.test.ts",
+    "test:passenger": "tsx --test src/routes/passenger.routes.test.ts"
   },
   "keywords": [],
   "author": "",

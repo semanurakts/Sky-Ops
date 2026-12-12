@@ -1,0 +1,171 @@
+.passenger-flight-card {
+  overflow: hidden;
+  margin-bottom: 17px;
+  border: 1px solid #e7edf5;
+  border-radius: 15px;
+  background: #fff;
+  box-shadow: 0 5px 20px rgba(31, 57, 91, 0.045);
+  transition: box-shadow 0.2s, transform 0.2s;
+}
+
+.passenger-flight-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 25px rgba(31, 57, 91, 0.09);
+}
+
+.passenger-flight-airline {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 17px 21px;
+  border-bottom: 1px solid #edf1f6;
+}
+
+.passenger-flight-brand-icon {
+  width: 39px;
+  height: 39px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  background: #edf4ff;
+  color: #3472d0;
+}
+
+.passenger-flight-airline strong,
+.passenger-flight-airline small {
+  display: block;
+}
+
+.passenger-flight-airline strong {
+  color: #25344d;
+  font-size: 13px;
+}
+
+.passenger-flight-airline small {
+  margin-top: 4px;
+  color: #8491a4;
+  font-size: 11px;
+}
+
+.passenger-flight-status {
+  margin-left: auto;
+  padding: 6px 10px;
+  border-radius: 20px;
+  background: #eaf7ef;
+  color: #21834c;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.passenger-flight-status.delayed {
+  background: #fff5e8;
+  color: #b76a13;
+}
+
+.passenger-flight-journey {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr 1fr;
+  align-items: center;
+  gap: 20px;
+  padding: 25px 25px;
+}
+
+.passenger-flight-point strong,
+.passenger-flight-point b,
+.passenger-flight-point small {
+  display: block;
+}
+
+.passenger-flight-point strong {
+  color: #17243b;
+  font-size: 27px;
+  font-weight: 800;
+  letter-spacing: -0.7px;
+}
+
+.passenger-flight-point b {
+  margin-top: 5px;
+  color: #3472d0;
+  font-size: 13px;
+}
+
+.passenger-flight-point small {
+  margin-top: 3px;
+  color: #8491a4;
+  font-size: 11px;
+}
+
+.passenger-flight-arrival {
+  text-align: right;
+}
+
+.passenger-flight-route {
+  text-align: center;
+}
+
+.passenger-flight-route > small {
+  color: #8491a4;
+  font-size: 10px;
+}
+
+.passenger-flight-route-line {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 10px 0;
+  color: #3472d0;
+}
+
+.passenger-flight-route-line span {
+  flex: 1;
+  height: 1px;
+  border-top: 2px dashed #cbd5e1;
+}
+
+.passenger-flight-route-line i {
+  font-size: 15px;
+  transform: rotate(0deg);
+}
+
+.passenger-flight-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 12px 21px;
+  border-top: 1px solid #edf1f6;
+  background: #fafbfd;
+  color: #78869a;
+  font-size: 10px;
+}
+
+.passenger-flight-footer span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.passenger-flight-footer i {
+  color: #3472d0;
+}
+
+@media (max-width: 560px) {
+  .passenger-flight-journey {
+    grid-template-columns: 1fr 0.8fr 1fr;
+    gap: 8px;
+    padding: 20px 13px;
+  }
+
+  .passenger-flight-point strong {
+    font-size: 22px;
+  }
+
+  .passenger-flight-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .passenger-flight-airline {
+    padding: 14px;
+  }
+}

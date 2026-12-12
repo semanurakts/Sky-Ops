@@ -21,6 +21,7 @@ import { requireSession } from "./middleware/session.middleware.js";
 import { requireRole } from "./middleware/require-role.middleware.js";
 import reportsRouter from "./routes/reports.routes.js";
 import archiveRouter from "./routes/archive.routes.js";
+import passengerRouter from "./routes/passenger.routes.js";
 
 const app = express();
 
@@ -135,6 +136,14 @@ app.use(
   requireSession,
   requireRole("ADMIN", "STAFF"),
   dashboardRouter,
+);
+
+// Passenger flight search: authenticated Passenger users only.
+app.use(
+  "/passenger",
+  requireSession,
+  requireRole("PASSENGER"),
+  passengerRouter,
 );
 
 // Not found handler.
