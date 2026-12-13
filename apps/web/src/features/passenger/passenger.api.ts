@@ -3,6 +3,11 @@ import type {
   PassengerFlightSearchParams,
   PassengerFlightSearchResponse,
   PassengerOptionsResponse,
+  PassengerBookingHoldRequest,
+  PassengerBookingHoldResponse,
+  PassengerPaymentResponse,
+  PassengerSeatMapResponse,
+  PassengerBookingsResponse,
 } from "./passenger.types";
 
 async function passengerApi<T>(
@@ -60,5 +65,44 @@ export function searchPassengerFlights(
 
   return passengerApi<PassengerFlightSearchResponse>(
     `/passenger/flights?${query.toString()}`,
+  );
+}
+
+export function getPassengerFlightSeats(
+  flightId: string,
+): Promise<PassengerSeatMapResponse> {
+  return passengerApi<PassengerSeatMapResponse>(
+    `/passenger/flights/${encodeURIComponent(flightId)}/seats`,
+  );
+}
+
+export function createPassengerBookingHold(
+  input: PassengerBookingHoldRequest,
+): Promise<PassengerBookingHoldResponse> {
+  return passengerApi<PassengerBookingHoldResponse>(
+    "/passenger/bookings/hold",
+    {
+      method: "POST",
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+export function payPassengerBooking(
+  bookingId: string,
+  result: "SUCCESS" | "FAILURE",
+): Promise<PassengerPaymentResponse> {
+  return passengerApi<PassengerPaymentResponse>(
+    `/passenger/bookings/${encodeURIComponent(bookingId)}/pay`,
+    {
+      method: "POST",
+      body: JSON.stringify({ result }),
+    },
+  );
+}
+
+export function getPassengerBookings(): Promise<PassengerBookingsResponse> {
+  return passengerApi<PassengerBookingsResponse>(
+    "/passenger/bookings",
   );
 }

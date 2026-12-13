@@ -79,18 +79,29 @@ const openApiDocument = {
         type: "string",
         enum: ["ADMIN", "STAFF", "PASSENGER"],
       },
-      LoginUser: {
+            LoginUser: {
         type: "object",
         properties: {
           id: { type: "string", format: "uuid" },
           email: { type: "string", format: "email" },
+          displayName: {
+            type: "string",
+            nullable: true,
+            maxLength: 160,
+          },
           role: { $ref: "#/components/schemas/UserRole" },
           personnelId: {
             type: "string",
             nullable: true,
           },
         },
-        required: ["id", "email", "role", "personnelId"],
+        required: [
+          "id",
+          "email",
+          "displayName",
+          "role",
+          "personnelId",
+        ],
       },
       CurrentUser: {
         allOf: [
@@ -103,6 +114,35 @@ const openApiDocument = {
             required: ["isActive"],
           },
         ],
+      },
+            RegisterRequest: {
+        type: "object",
+        properties: {
+          displayName: {
+            type: "string",
+            minLength: 2,
+            maxLength: 160,
+          },
+          email: {
+            type: "string",
+            format: "email",
+            maxLength: 254,
+          },
+          password: {
+            type: "string",
+            minLength: 12,
+            maxLength: 1024,
+          },
+        },
+        required: ["displayName", "email", "password"],
+      },
+      RegisterResponse: {
+        type: "object",
+        properties: {
+          user: { $ref: "#/components/schemas/LoginUser" },
+          expiresAt: { type: "string", format: "date-time" },
+        },
+        required: ["user", "expiresAt"],
       },
       LoginRequest: {
         type: "object",
@@ -1186,6 +1226,402 @@ flightPerformance: {
         },
         required: ["outboundFlights", "returnFlights"],
       },
+
+
+      PassengerBookingPassengerInput: {
+        type: "object",
+        properties: {
+          type: {
+            type: "string",
+            enum: ["ADULT", "CHILD", "INFANT"],
+          },
+          firstName: { type: "string", minLength: 1, maxLength: 80 },
+          lastName: { type: "string", minLength: 1, maxLength: 80 },
+          dateOfBirth: { type: "string", format: "date" },
+        },
+        required: ["type", "firstName", "lastName", "dateOfBirth"],
+      },
+
+      PassengerBookingSeatSelectionInput: {
+        type: "object",
+        properties: {
+          passengerIndex: { type: "integer", minimum: 0 },
+          flightSeatId: { type: "string", format: "uuid" },
+        },
+        required: ["passengerIndex", "flightSeatId"],
+      },
+
+      PassengerBookingFlightInput: {
+        type: "object",
+        properties: {
+          flightId: { type: "string", maxLength: 20 },
+          legType: {
+            type: "string",
+            enum: ["OUTBOUND", "RETURN"],
+          },
+          cabinClass: {
+            type: "string",
+            enum: ["ECONOMY", "BUSINESS", "FIRST"],
+          },
+          seats: {
+            type: "array",
+            items: {
+              $ref: "#/components/schemas/PassengerBookingSeatSelectionInput",
+            },
+          },
+        },
+        required: ["flightId", "legType", "cabinClass", "seats"],
+      },
+
+      PassengerBookingHoldRequest: {
+        type: "object",
+        properties: {
+          contactEmail: {
+            type: "string",
+            format: "email",
+            maxLength: 254,
+          },
+          contactPhone: {
+            type: "string",
+            nullable: true,
+            maxLength: 30,
+          },
+          passengers: {
+            type: "array",
+            minItems: 1,
+            maxItems: 9,
+            items: {
+              $ref: "#/components/schemas/PassengerBookingPassengerInput",
+            },
+          },
+          flights: {
+            type: "array",
+            minItems: 1,
+            maxItems: 2,
+            items: {
+              $ref: "#/components/schemas/PassengerBookingFlightInput",
+            },
+          },
+        },
+        required: ["contactEmail", "passengers", "flights"],
+      },
+
+      PassengerBookingPassenger: {
+        type: "object",
+        properties: {
+          id: { type: "string", format: "uuid" },
+          type: {
+            type: "string",
+            enum: ["ADULT", "CHILD", "INFANT"],
+          },
+          firstName: { type: "string" },
+          lastName: { type: "string" },
+          dateOfBirth: { type: "string", format: "date" },
+        },
+        required: ["id", "type", "firstName", "lastName", "dateOfBirth"],
+      },
+
+      PassengerBookingHoldSeat: {
+        type: "object",
+        properties: {
+          passengerIndex: { type: "integer" },
+          flightSeatId: { type: "string", format: "uuid" },
+        },
+        required: ["passengerIndex", "flightSeatId"],
+      },
+
+      PassengerBookingHoldFlight: {
+        type: "object",
+        properties: {
+          flightId: { type: "string" },
+          flightNo: { type: "string" },
+          legType: { type: "string", enum: ["OUTBOUND", "RETURN"] },
+          cabinClass: {
+            type: "string",
+            enum: ["ECONOMY", "BUSINESS", "FIRST"],
+          },
+          fareAmount: { type: "string", example: "2500.00" },
+          seats: {
+            type: "array",
+            items: {
+              $ref: "#/components/schemas/PassengerBookingHoldSeat",
+            },
+          },
+        },
+        required: ["flightId", "flightNo", "legType", "cabinClass", "fareAmount", "seats"],
+      },
+
+      PassengerBookingHoldRecord: {
+        type: "object",
+        properties: {
+          id: { type: "string", format: "uuid" },
+          bookingReference: { type: "string" },
+          status: { type: "string", enum: ["PENDING"] },
+          contactEmail: { type: "string", format: "email" },
+          contactPhone: { type: "string", nullable: true },
+          currency: { type: "string", example: "TRY" },
+          totalAmount: { type: "string", example: "2500.00" },
+          expiresAt: { type: "string", format: "date-time" },
+          passengers: {
+            type: "array",
+            items: {
+              $ref: "#/components/schemas/PassengerBookingPassenger",
+            },
+          },
+          flights: {
+            type: "array",
+            items: {
+              $ref: "#/components/schemas/PassengerBookingHoldFlight",
+            },
+          },
+        },
+        required: [
+          "id",
+          "bookingReference",
+          "status",
+          "contactEmail",
+          "contactPhone",
+          "currency",
+          "totalAmount",
+          "expiresAt",
+          "passengers",
+          "flights",
+        ],
+      },
+
+      PassengerBookingHoldResponse: {
+        type: "object",
+        properties: {
+          booking: {
+            $ref: "#/components/schemas/PassengerBookingHoldRecord",
+          },
+        },
+        required: ["booking"],
+      },
+
+      PassengerPaymentSimulationRequest: {
+        type: "object",
+        properties: {
+          result: {
+            type: "string",
+            enum: ["SUCCESS", "FAILURE"],
+          },
+        },
+        required: ["result"],
+      },
+
+      PassengerPaymentSimulationRecord: {
+        type: "object",
+        properties: {
+          id: { type: "string", format: "uuid" },
+          transactionReference: { type: "string" },
+          status: {
+            type: "string",
+            enum: ["SUCCEEDED", "FAILED"],
+          },
+          amount: { type: "string", example: "2500.00" },
+          currency: { type: "string", example: "TRY" },
+          method: { type: "string", enum: ["SIMULATED"] },
+        },
+        required: [
+          "id",
+          "transactionReference",
+          "status",
+          "amount",
+          "currency",
+          "method",
+        ],
+      },
+
+      PassengerPaymentSimulationResponse: {
+        type: "object",
+        properties: {
+          simulation: { type: "boolean", enum: [true] },
+          bookingId: { type: "string", format: "uuid" },
+          bookingStatus: {
+            type: "string",
+            enum: ["CONFIRMED", "CANCELLED"],
+          },
+          payment: {
+            $ref: "#/components/schemas/PassengerPaymentSimulationRecord",
+          },
+        },
+        required: ["simulation", "bookingId", "bookingStatus", "payment"],
+      },
+
+      PassengerBookingAirport: {
+        type: "object",
+        nullable: true,
+        properties: {
+          code: { type: "string" },
+          name: { type: "string" },
+        },
+        required: ["code", "name"],
+      },
+
+      PassengerBookingSeatRecord: {
+        type: "object",
+        properties: {
+          id: { type: "string", format: "uuid" },
+          status: {
+            type: "string",
+            enum: ["HELD", "CONFIRMED", "RELEASED"],
+          },
+          holdExpiresAt: {
+            type: "string",
+            format: "date-time",
+            nullable: true,
+          },
+          seatNumber: { type: "string" },
+          bookingPassenger: {
+            type: "object",
+            properties: {
+              id: { type: "string", format: "uuid" },
+              firstName: { type: "string" },
+              lastName: { type: "string" },
+            },
+            required: ["id", "firstName", "lastName"],
+          },
+        },
+        required: ["id", "status", "holdExpiresAt", "seatNumber", "bookingPassenger"],
+      },
+
+      PassengerBookingFlightRecord: {
+        type: "object",
+        properties: {
+          id: { type: "string", format: "uuid" },
+          legType: { type: "string", enum: ["OUTBOUND", "RETURN"] },
+          cabinClass: {
+            type: "string",
+            enum: ["ECONOMY", "BUSINESS", "FIRST"],
+          },
+          fareAmount: { type: "string" },
+          flight: {
+            type: "object",
+            properties: {
+              id: { type: "string" },
+              flightNo: { type: "string" },
+              departureDate: { type: "string", format: "date" },
+              departureTime: { type: "string" },
+              gate: { type: "string", nullable: true },
+              status: { type: "string" },
+              originAirport: {
+                $ref: "#/components/schemas/PassengerBookingAirport",
+              },
+              destinationAirport: {
+                $ref: "#/components/schemas/PassengerBookingAirport",
+              },
+            },
+            required: [
+              "id",
+              "flightNo",
+              "departureDate",
+              "departureTime",
+              "gate",
+              "status",
+              "originAirport",
+              "destinationAirport",
+            ],
+          },
+          seats: {
+            type: "array",
+            items: {
+              $ref: "#/components/schemas/PassengerBookingSeatRecord",
+            },
+          },
+        },
+        required: ["id", "legType", "cabinClass", "fareAmount", "flight", "seats"],
+      },
+
+      PassengerBookingPaymentRecord: {
+        type: "object",
+        properties: {
+          id: { type: "string", format: "uuid" },
+          amount: { type: "string" },
+          currency: { type: "string" },
+          method: { type: "string", enum: ["SIMULATED"] },
+          status: { type: "string", enum: ["SUCCEEDED", "FAILED"] },
+          transactionReference: { type: "string" },
+          createdAt: { type: "string", format: "date-time" },
+        },
+        required: [
+          "id",
+          "amount",
+          "currency",
+          "method",
+          "status",
+          "transactionReference",
+          "createdAt",
+        ],
+      },
+
+      PassengerBookingRecord: {
+        type: "object",
+        properties: {
+          id: { type: "string", format: "uuid" },
+          bookingReference: { type: "string" },
+          status: {
+            type: "string",
+            enum: ["PENDING", "CONFIRMED", "CANCELLED", "EXPIRED"],
+          },
+          contactEmail: { type: "string", format: "email" },
+          contactPhone: { type: "string", nullable: true },
+          currency: { type: "string" },
+          totalAmount: { type: "string" },
+          expiresAt: { type: "string", format: "date-time", nullable: true },
+          confirmedAt: { type: "string", format: "date-time", nullable: true },
+          cancelledAt: { type: "string", format: "date-time", nullable: true },
+          createdAt: { type: "string", format: "date-time" },
+          passengers: {
+            type: "array",
+            items: {
+              $ref: "#/components/schemas/PassengerBookingPassenger",
+            },
+          },
+          flights: {
+            type: "array",
+            items: {
+              $ref: "#/components/schemas/PassengerBookingFlightRecord",
+            },
+          },
+          payments: {
+            type: "array",
+            items: {
+              $ref: "#/components/schemas/PassengerBookingPaymentRecord",
+            },
+          },
+        },
+        required: [
+          "id",
+          "bookingReference",
+          "status",
+          "contactEmail",
+          "contactPhone",
+          "currency",
+          "totalAmount",
+          "expiresAt",
+          "confirmedAt",
+          "cancelledAt",
+          "createdAt",
+          "passengers",
+          "flights",
+          "payments",
+        ],
+      },
+
+      PassengerBookingsResponse: {
+        type: "object",
+        properties: {
+          bookings: {
+            type: "array",
+            items: {
+              $ref: "#/components/schemas/PassengerBookingRecord",
+            },
+          },
+        },
+        required: ["bookings"],
+      },
+
       ArchiveFlight: {
         type: "object",
         properties: {
@@ -1435,6 +1871,144 @@ flightPerformance: {
           },
           "409": {
             description: "Flight is not available for booking",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/ErrorResponse",
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+
+
+    "/passenger/bookings": {
+      get: {
+        tags: ["Passenger"],
+        summary: "List the authenticated passenger's bookings",
+        description:
+          "Returns the authenticated passenger's reservations, including passenger details, flights, seats and payment records. Users can only access their own bookings.",
+        security: [{ sessionCookie: [] }],
+        responses: {
+          "200": {
+            description: "Passenger booking history",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/PassengerBookingsResponse",
+                },
+              },
+            },
+          },
+          "401": { description: "Authentication required" },
+          "403": { description: "PASSENGER role required" },
+        },
+      },
+    },
+
+    "/passenger/bookings/hold": {
+      post: {
+        tags: ["Passenger"],
+        summary: "Create a temporary booking hold",
+        description:
+          "Creates a pending reservation and temporarily holds the selected seats for 15 minutes. Passenger authentication and a trusted Origin header are required.",
+        security: [{ sessionCookie: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                $ref: "#/components/schemas/PassengerBookingHoldRequest",
+              },
+            },
+          },
+        },
+        responses: {
+          "201": {
+            description: "Booking created and seats temporarily held",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/PassengerBookingHoldResponse",
+                },
+              },
+            },
+          },
+          "400": {
+            description: "Invalid passenger, flight, seat or booking details",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/ErrorResponse",
+                },
+              },
+            },
+          },
+          "401": { description: "Authentication required" },
+          "403": { description: "PASSENGER role or trusted Origin required" },
+          "404": { description: "Selected flight or seat not found" },
+          "409": {
+            description: "Flight, fare or selected seat is unavailable",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/ErrorResponse",
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+
+    "/passenger/bookings/{bookingId}/pay": {
+      post: {
+        tags: ["Passenger"],
+        summary: "Simulate payment for a booking",
+        description:
+          "Processes a simulated payment result. SUCCESS confirms the booking and held seats. FAILURE cancels the booking and releases the seats. This endpoint does not charge real money and requires a trusted Origin header.",
+        security: [{ sessionCookie: [] }],
+        parameters: [
+          {
+            name: "bookingId",
+            in: "path",
+            required: true,
+            description: "Booking UUID",
+            schema: {
+              type: "string",
+              format: "uuid",
+            },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                $ref: "#/components/schemas/PassengerPaymentSimulationRequest",
+              },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description: "Simulated payment processed",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/PassengerPaymentSimulationResponse",
+                },
+              },
+            },
+          },
+          "400": { description: "Invalid booking ID or payment result" },
+          "401": { description: "Authentication required" },
+          "403": { description: "PASSENGER role or trusted Origin required" },
+          "404": { description: "Booking not found or not owned by the passenger" },
+          "409": {
+            description: "Booking is expired or no longer payable",
             content: {
               "application/json": {
                 schema: {
@@ -1764,6 +2338,46 @@ flightPerformance: {
               },
             },
           },
+        },
+      },
+    },
+        "/auth/register": {
+      post: {
+        tags: ["Authentication"],
+        summary: "Register a passenger account",
+        description:
+          "Creates a PASSENGER account and starts an authenticated session. Requires a trusted Origin header. Registration attempts are rate limited.",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                $ref: "#/components/schemas/RegisterRequest",
+              },
+            },
+          },
+        },
+        responses: {
+          "201": {
+            description: "Passenger account created and session established",
+            headers: {
+              "Set-Cookie": {
+                description: "HTTP-only session cookie",
+                schema: { type: "string" },
+              },
+            },
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/RegisterResponse",
+                },
+              },
+            },
+          },
+          "400": { description: "Invalid registration details" },
+          "403": { description: "Untrusted request origin" },
+          "409": { description: "Email address already registered" },
+          "429": { description: "Too many registration attempts" },
         },
       },
     },

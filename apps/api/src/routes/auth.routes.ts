@@ -46,6 +46,116 @@ const loginRateLimiter = rateLimit({
   },
 });
 
+const registerRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    error: {
+      code: "TOO_MANY_REQUESTS",
+      message: "Too many registration attempts. Please try again later.",
+    },
+  },
+});
+
+function isUniqueConstraintError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === "P2002"
+  );
+}
+
+// POST /auth/register
+router.post(
+  "/register",
+  registerRateLimiter,
+  requireTrustedOrigin,
+  async (req, res, next) => {
+    try {
+      const body = req.body as Record<string, unknown> | null;
+
+      const displayName =
+        typeof body?.displayName === "string"
+          ? body.displayName.trim().replace(/\s+/g, " ")
+          : "";
+
+      const email =
+        typeof body?.email === "string"
+          ? body.email.trim().toLowerCase()
+          : "";
+
+      const password =
+        typeof body?.password === "string"
+          ? body.password
+          : "";
+
+      if (
+        displayName.length < 2 ||
+        displayName.length > 160 ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+        email.length > 254 ||
+        password.length < 12 ||
+        password.length > 1024
+      ) {
+        return res.status(400).json({
+          error: {
+            code: "INVALID_REGISTRATION",
+            message:
+              "Enter a valid name and email address. Password must be 12 to 1024 characters.",
+          },
+        });
+      }
+
+      const passwordHash = await hashPassword(password);
+
+      const user = await prisma.user.create({
+        data: {
+          displayName,
+          email,
+          passwordHash,
+          role: "PASSENGER",
+        },
+        select: {
+          id: true,
+          email: true,
+          displayName: true,
+          role: true,
+          personnelId: true,
+        },
+      });
+
+      const session = await createSession(user.id);
+
+      res.cookie(
+        SESSION_COOKIE_NAME,
+        session.token,
+        SESSION_COOKIE_OPTIONS,
+      );
+
+      res.setHeader("Cache-Control", "no-store");
+
+      return res.status(201).json({
+        user,
+        expiresAt: session.expiresAt,
+      });
+    } catch (error) {
+      if (isUniqueConstraintError(error)) {
+        return res.status(409).json({
+          error: {
+            code: "EMAIL_ALREADY_REGISTERED",
+            message: "An account with this email address already exists.",
+          },
+        });
+      }
+
+      next(error);
+    }
+  },
+);
+
 // POST /auth/login
 router.post(
   "/login",
@@ -81,14 +191,15 @@ router.post(
 
       const user = await prisma.user.findUnique({
         where: { email },
-        select: {
-          id: true,
-          email: true,
-          passwordHash: true,
-          role: true,
-          isActive: true,
-          personnelId: true,
-        },
+select: {
+  id: true,
+  email: true,
+  displayName: true,
+  passwordHash: true,
+  role: true,
+  isActive: true,
+  personnelId: true,
+},
       });
 
       const storedHash =
@@ -132,6 +243,7 @@ router.post(
         user: {
           id: user.id,
           email: user.email,
+          displayName: user.displayName,
           role: user.role,
           personnelId: user.personnelId,
         },

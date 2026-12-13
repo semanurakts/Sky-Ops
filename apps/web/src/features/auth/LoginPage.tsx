@@ -117,7 +117,7 @@ function getInitialLanguage(): Language {
 }
 
 function LoginPage() {
-  const { login, logout } = useAuth();
+  const { login, register, logout } = useAuth();
 
   const [passengerEmail, setPassengerEmail] = useState("");
   const [passengerPassword, setPassengerPassword] = useState("");
@@ -234,10 +234,75 @@ function LoginPage() {
     }
   }
 
-  function handleRegistration(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault()
-    showNotification(t('registrationPending'), 'error')
+async function handleRegistration(
+  event: SubmitEvent<HTMLFormElement>,
+) {
+  event.preventDefault();
+
+  if (isSubmitting) return;
+
+  const formData = new FormData(event.currentTarget);
+
+  const displayName = String(
+    formData.get("displayName")
+  ).trim();
+
+  const email = String(
+    formData.get("email")
+  ).trim();
+
+  const password = String(
+    formData.get("password")
+  );
+
+  if (
+    displayName.length < 2 ||
+    displayName.length > 160 ||
+    !email ||
+    password.length < 12 ||
+    password.length > 1024
+  ) {
+    showNotification(
+      language === "tr"
+        ? "Lütfen geçerli bilgileri girin. Şifre en az 12 karakter olmalıdır."
+        : "Please enter valid details. Password must be at least 12 characters.",
+      "error",
+    );
+    return;
   }
+
+  setIsSubmitting(true);
+
+  try {
+    const user = await register(displayName, email, password);
+
+    if (user.role !== "PASSENGER") {
+      await logout();
+
+      showNotification(
+        language === "tr"
+          ? "Yolcu hesabı oluşturulamadı."
+          : "Passenger account could not be created.",
+        "error",
+      );
+
+      return;
+    }
+
+    window.location.assign("/passenger");
+  } catch (error) {
+    showNotification(
+      error instanceof Error
+        ? error.message
+        : language === "tr"
+          ? "Kayıt işlemi başarısız."
+          : "Registration failed.",
+      "error",
+    );
+  } finally {
+    setIsSubmitting(false);
+  }
+}
 
   function handlePasswordReset(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -478,14 +543,16 @@ async function handleStaffLogin(event: SubmitEvent<HTMLFormElement>) {
 
               <form onSubmit={handleRegistration}>
                 <div className="form-floating">
-                  <input
-                    type="text"
-                    className="form-control"
-                    id="regName"
-                    placeholder=" "
-                    autoComplete="name"
-                    required
-                  />
+<input
+  type="text"
+  className="form-control"
+  id="regName"
+  name="displayName"
+  placeholder=" "
+  autoComplete="name"
+  maxLength={160}
+  required
+/>
                   <label htmlFor="regName">
                     <i className="fa-solid fa-user" aria-hidden="true" />
                     <span>{t('fullNameLabel')}</span>
@@ -493,14 +560,15 @@ async function handleStaffLogin(event: SubmitEvent<HTMLFormElement>) {
                 </div>
 
                 <div className="form-floating">
-                  <input
-                    type="email"
-                    className="form-control"
-                    id="regEmail"
-                    placeholder=" "
-                    autoComplete="email"
-                    required
-                  />
+<input
+  type="email"
+  className="form-control"
+  id="regEmail"
+  name="email"
+  placeholder=" "
+  autoComplete="email"
+  required
+/>
                   <label htmlFor="regEmail">
                     <i className="fa-solid fa-envelope" aria-hidden="true" />
                     <span>{t('emailLabel')}</span>
@@ -508,15 +576,17 @@ async function handleStaffLogin(event: SubmitEvent<HTMLFormElement>) {
                 </div>
 
                 <div className="form-floating">
-                  <input
-                    type="password"
-                    className="form-control"
-                    id="regPassword"
-                    placeholder=" "
-                    autoComplete="new-password"
-                    minLength={4}
-                    required
-                  />
+<input
+  type="password"
+  className="form-control"
+  id="regPassword"
+  name="password"
+  placeholder=" "
+  autoComplete="new-password"
+  minLength={12}
+  maxLength={1024}
+  required
+/>
                   <label htmlFor="regPassword">
                     <i className="fa-solid fa-lock" aria-hidden="true" />
                     <span>{t('passwordLabel')}</span>

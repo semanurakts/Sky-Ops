@@ -58,13 +58,14 @@ export async function findActiveSession(token: string) {
     where: { tokenHash },
     include: {
       user: {
-        select: {
-          id: true,
-          email: true,
-          role: true,
-          isActive: true,
-          personnelId: true,
-        },
+select: {
+  id: true,
+  email: true,
+  displayName: true,
+  role: true,
+  isActive: true,
+  personnelId: true,
+},
       },
     },
   });

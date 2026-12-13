@@ -4,6 +4,9 @@ import { useAuth } from "../auth/useAuth";
 
 import FlightSearchForm from "./components/FlightSearchForm";
 import FlightResults from "./components/FlightResults";
+import PassengerBookingFlow from "./components/PassengerBookingFlow";
+import PassengerBookingsView from "./components/PassengerBookingsView";
+import PassengerDetailsForm from "./components/PassengerDetailsForm";
 
 import {
   getPassengerOptions,
@@ -12,6 +15,9 @@ import {
 
 import type {
   PassengerAirportOption,
+  PassengerFlight,
+  PassengerFare,
+  PassengerFlightSeat,
   PassengerFlightSearchParams,
   PassengerFlightSearchResponse,
 } from "./passenger.types";
@@ -37,6 +43,17 @@ function PassengerHomePage() {
 
   const [searchParams, setSearchParams] =
     useState<PassengerFlightSearchParams | null>(null);
+
+const [selectedFlight, setSelectedFlight] =
+  useState<PassengerFlight | null>(null);
+
+const [selectedFare, setSelectedFare] =
+  useState<PassengerFare | null>(null);
+
+const [selectedSeat, setSelectedSeat] =
+  useState<PassengerFlightSeat | null>(null);
+
+  const [showBookings, setShowBookings] = useState(false);
 
   const [pageError, setPageError] = useState("");
   const [pageNotice, setPageNotice] = useState("");
@@ -87,6 +104,9 @@ function PassengerHomePage() {
     setPageError("");
     setPageNotice("");
     setResults(null);
+    setSelectedFlight(null);
+    setSelectedFare(null);
+    setSelectedSeat(null);
     setSearchParams(params);
 
     try {
@@ -142,7 +162,12 @@ function PassengerHomePage() {
             <button
               type="button"
               className="btn btn-outline-primary rounded-pill fw-semibold px-3 me-3"
-              onClick={() => showPendingFeature("Biletlerim")}
+              onClick={() => {
+  setIsAccountMenuOpen(false);
+  setShowBookings(true);
+  setPageNotice("");
+  setPageError("");
+}}
             >
               <i className="fas fa-ticket-alt me-1" aria-hidden="true" />
               <span>{tr ? "Biletlerim" : "My Tickets"}</span>
@@ -263,6 +288,14 @@ function PassengerHomePage() {
         </div>
       </nav>
 
+            {showBookings ? (
+        <PassengerBookingsView
+          language={language}
+          onBack={() => setShowBookings(false)}
+        />
+      ) : (
+        <>
+
       {/* ORIGINAL HERO SECTION */}
       <section className="hero-section">
         <div className="container">
@@ -332,75 +365,104 @@ function PassengerHomePage() {
             </div>
           )}
 
-          {results && searchParams && (
-            <FlightResults
-              results={results}
-              language={language}
-              isRoundTrip={Boolean(searchParams.returnDate)}
-            />
-          )}
-        </div>
-      </div>
+{results && searchParams && !selectedFlight && (
+  <FlightResults
+    results={results}
+    language={language}
+    isRoundTrip={Boolean(searchParams.returnDate)}
+    onSelectFlight={(flight) => {
+      setSelectedFlight(flight);
+      setSelectedFare(null);
+      setSelectedSeat(null);
+      setPageNotice("");
+    }}
+  />
+)}
 
-      {/* ORIGINAL LOGOUT CONFIRMATION MODAL */}
+{selectedFlight && (
+  <>
+    <div
+      style={{
+        display: selectedFare && selectedSeat ? "none" : "block",
+      }}
+    >
+      <PassengerBookingFlow
+        flight={selectedFlight}
+        language={language}
+        onBack={() => {
+          setSelectedFlight(null);
+          setSelectedFare(null);
+          setSelectedSeat(null);
+        }}
+        onContinue={({ fare, seat }) => {
+          setSelectedFare(fare);
+          setSelectedSeat(seat);
+        }}
+      />
+    </div>
+
+    {selectedFare && selectedSeat && (
+      <PassengerDetailsForm
+        flight={selectedFlight}
+        fare={selectedFare}
+        seat={selectedSeat}
+        language={language}
+        onBack={() => {
+          setSelectedFare(null);
+          setSelectedSeat(null);
+        }}
+      />
+    )}
+  </>
+)}
+                  </div>
+      </div>
+        </>
+      )}
       {showLogoutModal && (
         <div
-          className="modal passenger-modal-backdrop show"
+          className="modal fade show d-block"
+          tabIndex={-1}
           role="dialog"
           aria-modal="true"
-          aria-labelledby="logoutModalTitle"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              setShowLogoutModal(false);
-            }
-          }}
+          aria-labelledby="logoutModalLabel"
+          style={{ backgroundColor: "rgba(0, 0, 0, 0.5)" }}
         >
-          <div className="modal-dialog modal-dialog-centered modal-sm">
-            <div
-              className="modal-content border-0 shadow"
-              style={{ borderRadius: "16px" }}
-            >
-              <div className="modal-body text-center p-4">
-                <div className="mb-3">
-                  <i className="fas fa-sign-out-alt fa-3x text-danger opacity-75" />
-                </div>
-
-                <h5
-                  id="logoutModalTitle"
-                  className="fw-bold mb-2 text-dark"
-                >
-                  {tr ? "Çıkış Yapılıyor" : "Logging Out"}
+          <div className="modal-dialog modal-dialog-centered" role="document">
+            <div className="modal-content">
+              <div className="modal-header">
+                <h5 className="modal-title" id="logoutModalLabel">
+                  {tr ? "Çıkış yapmak istiyor musun?" : "Are you sure you want to log out?"}
                 </h5>
+                <button
+                  type="button"
+                  className="btn-close"
+                  aria-label={tr ? "Kapat" : "Close"}
+                  onClick={() => setShowLogoutModal(false)}
+                />
+              </div>
 
-                <p className="text-muted mb-4">
-                  {tr
-                    ? "Hesabınızdan çıkış yapmak istediğinize emin misiniz?"
-                    : "Are you sure you want to log out of your account?"}
-                </p>
+              <div className="modal-body">
+                {tr
+                  ? "Oturumundan çıkış yapmak istediğine emin misin?"
+                  : "Are you sure you want to end your session?"}
+              </div>
 
-                <div className="d-flex justify-content-center gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-light fw-semibold px-4"
-                    disabled={isLoggingOut}
-                    onClick={() => setShowLogoutModal(false)}
-                  >
-                    {tr ? "İptal" : "Cancel"}
-                  </button>
-
-                  <button
-                    type="button"
-                    className="btn btn-danger fw-semibold px-4"
-                    disabled={isLoggingOut}
-                    onClick={() => void handleLogout()}
-                  >
-                    {isLoggingOut
-                      ? "..."
-                      : tr
-                        ? "Çıkış Yap"
-                        : "Log Out"}
-                  </button>
-                </div>
+              <div className="modal-footer">
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setShowLogoutModal(false)}
+                >
+                  {tr ? "Vazgeç" : "Cancel"}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-danger"
+                  onClick={() => void handleLogout()}
+                >
+                  {tr ? "Çıkış Yap" : "Log Out"}
+                </button>
               </div>
             </div>
           </div>

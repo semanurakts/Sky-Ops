@@ -11,6 +11,7 @@ import {
   getCurrentUser,
   loginRequest,
   logoutRequest,
+  registerRequest,
 } from "./auth.api";
 
 import type { AuthUser } from "./auth.types";
@@ -60,6 +61,25 @@ export function AuthProvider({ children }: AuthProviderProps) {
     return session.user;
   }, []);
 
+    // Register a passenger and establish an authenticated session.
+  const register = useCallback(
+    async (
+      displayName: string,
+      email: string,
+      password: string,
+    ) => {
+      const session = await registerRequest(
+        displayName,
+        email,
+        password,
+      );
+
+      setUser(session.user);
+      return session.user;
+    },
+    [],
+  );
+
   // Sign out and clear the local authentication state.
   const logout = useCallback(async () => {
     await logoutRequest();
@@ -72,9 +92,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
       isLoading,
       isAuthenticated: user !== null,
       login,
+      register,
       logout,
     }),
-    [user, isLoading, login, logout],
+    [user, isLoading, login, register, logout],
   );
 
   return (

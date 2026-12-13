@@ -13,6 +13,11 @@ import { SESSION_COOKIE_NAME } from "../services/session.service.js";
 const origin = "http://localhost:5173";
 const email = `auth-test-${randomUUID()}@example.test`;
 const password = "SkyOps-Integration-Test-2026!";
+const registrationEmail =
+  `registration-test-${randomUUID()}@example.test`;
+const registrationPassword = "SkyOps-Registration-Test-2026!";
+
+const registeredUserIds: string[] = [];
 
 let userId: string;
 let baseUrl: string;
@@ -59,6 +64,20 @@ after(async () => {
       where: { id: userId },
     });
   }
+
+  if (registeredUserIds.length > 0) {
+  await prisma.session.deleteMany({
+    where: {
+      userId: { in: registeredUserIds },
+    },
+  });
+
+  await prisma.user.deleteMany({
+    where: {
+      id: { in: registeredUserIds },
+    },
+  });
+}
 
   await prisma.$disconnect();
 });
@@ -194,4 +213,113 @@ test("POST /auth/logout revokes the session", async () => {
   });
 
   assert.equal(expiredResponse.status, 401);
+});
+
+test("POST /auth/register creates a passenger account and secure session", async () => {
+  const response = await fetch(`${baseUrl}/auth/register`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Origin: origin,
+    },
+    body: JSON.stringify({
+      displayName: "  SkyOps Passenger  ",
+      email: registrationEmail,
+      password: registrationPassword,
+      role: "ADMIN",
+    }),
+  });
+
+  assert.equal(response.status, 201);
+
+  const payload = await response.json() as {
+    user: {
+      id: string;
+      email: string;
+      displayName: string;
+      role: string;
+    };
+    expiresAt: string;
+  };
+
+  registeredUserIds.push(payload.user.id);
+
+  assert.equal(payload.user.email, registrationEmail);
+  assert.equal(payload.user.displayName, "SkyOps Passenger");
+  assert.equal(payload.user.role, "PASSENGER");
+  assert.ok(payload.expiresAt);
+
+  const setCookie = response.headers.get("set-cookie");
+
+  assert.ok(setCookie);
+  assert.match(setCookie, /HttpOnly/i);
+  assert.match(setCookie, /SameSite=Lax/i);
+  assert.match(setCookie, /Path=\//i);
+
+  const cookiePair = setCookie.split(";")[0]!;
+  const rawToken = cookiePair.slice(
+    `${SESSION_COOKIE_NAME}=`.length,
+  );
+
+  const tokenHash = createHash("sha256")
+    .update(rawToken)
+    .digest("hex");
+
+  const session = await prisma.session.findUnique({
+    where: { tokenHash },
+  });
+
+  assert.ok(session);
+  assert.equal(session.userId, payload.user.id);
+});
+
+test("POST /auth/register rejects duplicate email addresses", async () => {
+  const response = await fetch(`${baseUrl}/auth/register`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Origin: origin,
+    },
+    body: JSON.stringify({
+      displayName: "Another Passenger",
+      email: registrationEmail,
+      password: registrationPassword,
+    }),
+  });
+
+  assert.equal(response.status, 409);
+});
+
+test("POST /auth/register rejects weak passwords", async () => {
+  const response = await fetch(`${baseUrl}/auth/register`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Origin: origin,
+    },
+    body: JSON.stringify({
+      displayName: "Test Passenger",
+      email: `weak-${randomUUID()}@example.test`,
+      password: "short123",
+    }),
+  });
+
+  assert.equal(response.status, 400);
+});
+
+test("POST /auth/register rejects untrusted origins", async () => {
+  const response = await fetch(`${baseUrl}/auth/register`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Origin: "http://untrusted.example",
+    },
+    body: JSON.stringify({
+      displayName: "Test Passenger",
+      email: `origin-${randomUUID()}@example.test`,
+      password: registrationPassword,
+    }),
+  });
+
+  assert.equal(response.status, 403);
 });
