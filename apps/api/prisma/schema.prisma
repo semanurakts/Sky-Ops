@@ -214,6 +214,7 @@ enum BookingSeatStatus {
 model User {
   id           String   @id @default(uuid()) @db.Uuid
   email        String   @unique @db.VarChar(254)
+  displayName  String?  @db.VarChar(160)
   passwordHash String   @db.VarChar(255)
   role         UserRole @default(PASSENGER)
   isActive     Boolean  @default(true)

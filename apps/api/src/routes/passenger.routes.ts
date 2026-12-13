@@ -1003,6 +1003,163 @@ router.get("/flights/:flightId/seats", async (req, res, next) => {
   }
 });
 
+
+router.get("/bookings", async (req, res, next) => {
+  try {
+    if (!req.auth || req.auth.user.role !== "PASSENGER") {
+      throw new PassengerApiError(
+        401,
+        "UNAUTHENTICATED",
+        "Passenger authentication is required.",
+      );
+    }
+
+    const bookings = await prisma.booking.findMany({
+      where: {
+        userId: req.auth.user.id,
+      },
+      orderBy: {
+        createdAt: "desc",
+      },
+      select: {
+        id: true,
+        bookingReference: true,
+        status: true,
+        contactEmail: true,
+        contactPhone: true,
+        currency: true,
+        totalAmount: true,
+        expiresAt: true,
+        confirmedAt: true,
+        cancelledAt: true,
+        createdAt: true,
+
+        passengers: {
+          select: {
+            id: true,
+            type: true,
+            firstName: true,
+            lastName: true,
+            dateOfBirth: true,
+          },
+        },
+
+        flights: {
+          select: {
+            id: true,
+            legType: true,
+            cabinClass: true,
+            fareAmount: true,
+
+            flight: {
+              select: {
+                id: true,
+                flightNo: true,
+                departureDate: true,
+                departureTime: true,
+                gate: true,
+                status: true,
+
+                originAirport: {
+                  select: {
+                    code: true,
+                    name: true,
+                  },
+                },
+
+                destinationAirport: {
+                  select: {
+                    code: true,
+                    name: true,
+                  },
+                },
+              },
+            },
+
+            seats: {
+              select: {
+                id: true,
+                status: true,
+                holdExpiresAt: true,
+
+                bookingPassenger: {
+                  select: {
+                    id: true,
+                    firstName: true,
+                    lastName: true,
+                  },
+                },
+
+                flightSeat: {
+                  select: {
+                    aircraftSeat: {
+                      select: {
+                        seatNumber: true,
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+
+        payments: {
+          orderBy: {
+            createdAt: "desc",
+          },
+          select: {
+            id: true,
+            amount: true,
+            currency: true,
+            method: true,
+            status: true,
+            transactionReference: true,
+            createdAt: true,
+          },
+        },
+      },
+    });
+
+    res.status(200).json({
+      bookings: bookings.map((booking) => ({
+        ...booking,
+        totalAmount: booking.totalAmount.toString(),
+
+        passengers: booking.passengers.map((passenger) => ({
+          ...passenger,
+          dateOfBirth: passenger.dateOfBirth
+            .toISOString()
+            .slice(0, 10),
+        })),
+
+        flights: booking.flights.map((bookingFlight) => ({
+          ...bookingFlight,
+          fareAmount: bookingFlight.fareAmount.toString(),
+          flight: {
+            ...bookingFlight.flight,
+            departureDate: bookingFlight.flight.departureDate
+              .toISOString()
+              .slice(0, 10),
+          },
+          seats: bookingFlight.seats.map((bookingSeat) => ({
+            ...bookingSeat,
+            seatNumber:
+              bookingSeat.flightSeat.aircraftSeat.seatNumber,
+          })),
+        })),
+
+        payments: booking.payments.map((payment) => ({
+          ...payment,
+          amount: payment.amount.toString(),
+        })),
+      })),
+    });
+  } catch (error) {
+    handleError(error, res, next);
+  }
+});
+
 router.post(
   "/bookings/hold",
   requireTrustedOrigin,

@@ -43,6 +43,17 @@ async function apiRequest<T>(
   return result as T;
 }
 
+export function registerRequest(
+  displayName: string,
+  email: string,
+  password: string,
+): Promise<AuthSessionResponse> {
+  return apiRequest<AuthSessionResponse>("/auth/register", {
+    method: "POST",
+    body: JSON.stringify({ displayName, email, password }),
+  });
+}
+
 export function loginRequest(
   email: string,
   password: string,

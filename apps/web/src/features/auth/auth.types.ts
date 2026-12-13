@@ -3,6 +3,7 @@ export type AuthRole = "ADMIN" | "STAFF" | "PASSENGER";
 export interface AuthUser {
   id: string;
   email: string;
+  displayName: string | null;
   role: AuthRole;
   personnelId: string | null;
   isActive?: boolean;

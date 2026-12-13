@@ -1,0 +1,360 @@
+
+.passenger-booking-flow {
+  margin: 28px 0 45px;
+  padding: 25px;
+  border: 1px solid #e7edf5;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 8px 28px rgba(31, 57, 91, 0.06);
+}
+
+.passenger-booking-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 22px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid #edf1f6;
+}
+
+.passenger-booking-back {
+  border: 0;
+  background: transparent;
+  color: #3472d0;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.passenger-booking-back i {
+  margin-right: 8px;
+}
+
+.passenger-booking-flight-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.passenger-booking-flight-info span {
+  color: #8491a4;
+  font-size: 12px;
+}
+
+.passenger-booking-flight-info strong {
+  color: #25344d;
+  font-size: 18px;
+}
+
+.passenger-booking-flight-info p {
+  margin: 0;
+  color: #66758b;
+  font-size: 12px;
+}
+
+.passenger-booking-step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 23px 0;
+  border-bottom: 1px solid #edf1f6;
+}
+
+.passenger-booking-step > span {
+  display: grid;
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 50%;
+  background: #edf1f6;
+  color: #8491a4;
+  font-weight: 800;
+}
+
+.passenger-booking-step > span.active {
+  background: #3472d0;
+  color: #fff;
+}
+
+.passenger-booking-step > div {
+  display: flex;
+  flex-direction: column;
+  margin-right: 25px;
+}
+
+.passenger-booking-step strong {
+  color: #25344d;
+  font-size: 12px;
+}
+
+.passenger-booking-step small {
+  color: #8491a4;
+  font-size: 10px;
+}
+
+.passenger-cabin-section,
+.passenger-seat-section {
+  padding-top: 25px;
+}
+
+.passenger-cabin-section h3,
+.passenger-seat-heading h3 {
+  margin-bottom: 15px;
+  color: #25344d;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.passenger-cabin-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 13px;
+}
+
+.passenger-cabin-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 18px;
+  border: 2px solid #e7edf5;
+  border-radius: 13px;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.passenger-cabin-option:hover,
+.passenger-cabin-option.selected {
+  border-color: #3472d0;
+  background: #f4f8ff;
+}
+
+.passenger-cabin-name {
+  color: #66758b;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.passenger-cabin-option strong {
+  color: #25344d;
+  font-size: 21px;
+}
+
+.passenger-cabin-option small {
+  color: #8491a4;
+  font-size: 11px;
+}
+
+.passenger-seat-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+}
+
+.passenger-seat-heading h3 {
+  margin-bottom: 4px;
+}
+
+.passenger-seat-heading p {
+  margin: 0;
+  color: #8491a4;
+  font-size: 12px;
+}
+
+.passenger-seat-heading > span {
+  color: #21834c;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.passenger-seat-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin: 20px 0;
+  color: #66758b;
+  font-size: 11px;
+}
+
+.passenger-seat-legend span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.seat-legend {
+  width: 13px;
+  height: 13px;
+  border: 1px solid #d5deeb;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.seat-legend.selected {
+  border-color: #3472d0;
+  background: #3472d0;
+}
+
+.seat-legend.occupied {
+  border-color: #cbd2dd;
+  background: #dce2ea;
+}
+
+.passenger-seat-aircraft {
+  max-width: 430px;
+  margin: 0 auto;
+  padding: 25px 20px;
+  border: 1px solid #e7edf5;
+  border-radius: 45% 45% 18px 18px;
+  background: #f8faff;
+}
+
+.passenger-seat-cockpit,
+.passenger-seat-tail {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  padding: 12px;
+  color: #8491a4;
+  font-size: 11px;
+}
+
+.passenger-seat-cockpit {
+  margin-bottom: 15px;
+}
+
+.passenger-seat-tail {
+  margin-top: 15px;
+}
+
+.passenger-seat-row {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  margin: 9px 0;
+}
+
+.passenger-seat-row-number {
+  width: 22px;
+  color: #8491a4;
+  font-size: 10px;
+  text-align: center;
+}
+
+.passenger-seat {
+  min-width: 46px;
+  height: 42px;
+  border: 1px solid #b9cceb;
+  border-radius: 8px 8px 5px 5px;
+  background: #fff;
+  color: #3472d0;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.passenger-seat.available:hover {
+  border-color: #3472d0;
+  background: #edf4ff;
+}
+
+.passenger-seat.selected {
+  border-color: #3472d0;
+  background: #3472d0;
+  color: #fff;
+}
+
+.passenger-seat.occupied,
+.passenger-seat:disabled {
+  border-color: #d5dbe4;
+  background: #e2e7ee;
+  color: #98a2b1;
+  cursor: not-allowed;
+}
+
+.passenger-seat-selection-summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: 25px;
+  padding: 17px;
+  border-radius: 12px;
+  background: #f4f8ff;
+}
+
+.passenger-seat-selection-summary > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.passenger-seat-selection-summary small {
+  color: #8491a4;
+  font-size: 10px;
+}
+
+.passenger-seat-selection-summary strong {
+  color: #25344d;
+  font-size: 14px;
+}
+
+.passenger-booking-continue {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-top: 23px;
+  padding: 14px;
+  border: 0;
+  border-radius: 10px;
+  background: #3472d0;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.passenger-booking-continue:hover:not(:disabled) {
+  background: #245bad;
+}
+
+.passenger-booking-continue:disabled {
+  background: #b9c7da;
+  cursor: not-allowed;
+}
+
+@media (max-width: 560px) {
+  .passenger-booking-flow {
+    padding: 16px;
+  }
+
+  .passenger-booking-step {
+    gap: 7px;
+  }
+
+  .passenger-booking-step > div {
+    margin-right: 5px;
+  }
+
+  .passenger-seat-aircraft {
+    padding: 18px 8px;
+  }
+
+  .passenger-seat-row {
+    gap: 5px;
+  }
+
+  .passenger-seat {
+    min-width: 38px;
+    height: 38px;
+    font-size: 10px;
+  }
+}

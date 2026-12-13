@@ -539,6 +539,104 @@ after(async () => {
   await prisma.$disconnect();
 });
 
+test("Unauthenticated users cannot access passenger bookings", async () => {
+  const response = await request("/passenger/bookings");
+
+  assert.equal(response.status, 401);
+});
+
+test("ADMIN and STAFF cannot access passenger bookings", async () => {
+  const adminResponse = await request(
+    "/passenger/bookings",
+    "ADMIN",
+  );
+
+  const staffResponse = await request(
+    "/passenger/bookings",
+    "STAFF",
+  );
+
+  assert.equal(adminResponse.status, 403);
+  assert.equal(staffResponse.status, 403);
+});
+
+test("PASSENGER can only retrieve their own bookings", async () => {
+  const passengerUserId = testUserIds.PASSENGER;
+  assert.ok(passengerUserId);
+
+  const otherUser = await prisma.user.create({
+    data: {
+      email: `other-passenger-${tag}@example.test`,
+      passwordHash: "integration-test-unused",
+      role: "PASSENGER",
+    },
+  });
+
+  createdUserIds.push(otherUser.id);
+
+  const ownBooking = await prisma.booking.create({
+    data: {
+      bookingReference: `OWN${tag}`,
+      userId: passengerUserId,
+      status: "CONFIRMED",
+      contactEmail: "my-booking@example.test",
+      currency: "TRY",
+      totalAmount: "2500.00",
+    },
+  });
+
+  createdBookingIds.push(ownBooking.id);
+
+  const otherBooking = await prisma.booking.create({
+    data: {
+      bookingReference: `OTHER${tag}`,
+      userId: otherUser.id,
+      status: "CONFIRMED",
+      contactEmail: "other-booking@example.test",
+      currency: "TRY",
+      totalAmount: "3000.00",
+    },
+  });
+
+  createdBookingIds.push(otherBooking.id);
+
+  const response = await request(
+    "/passenger/bookings",
+    "PASSENGER",
+  );
+
+  assert.equal(response.status, 200);
+
+  const payload = await response.json() as {
+    bookings: Array<{
+      id: string;
+      bookingReference: string;
+      status: string;
+      passengers: unknown[];
+      flights: unknown[];
+      payments: unknown[];
+    }>;
+  };
+
+  const ownResult = payload.bookings.find(
+    (booking) => booking.id === ownBooking.id,
+  );
+
+  const otherResult = payload.bookings.find(
+    (booking) => booking.id === otherBooking.id,
+  );
+
+  assert.ok(ownResult);
+  assert.equal(ownResult.bookingReference, ownBooking.bookingReference);
+  assert.equal(ownResult.status, "CONFIRMED");
+
+  assert.equal(otherResult, undefined);
+
+  assert.ok(Array.isArray(ownResult.passengers));
+  assert.ok(Array.isArray(ownResult.flights));
+  assert.ok(Array.isArray(ownResult.payments));
+});
+
 test("Unauthenticated users cannot access passenger options", async () => {
   const response = await request("/passenger/options");
 
@@ -1552,7 +1650,7 @@ test("PASSENGER cannot pay for another user's booking", async () => {
 
   const booking = await prisma.booking.create({
     data: {
-      bookingReference: `OWN${tag}`,
+      bookingReference: `LIST${tag}`,
       userId: ownerUserId,
       status: "PENDING",
       contactEmail: "booking-owner@example.test",
@@ -1747,3 +1845,77 @@ test("Expired bookings cannot be paid and their seats are released", async () =>
 
   assert.equal(paymentCount, 0);
 });
+
+export interface PassengerBookingRecord {
+  id: string;
+  bookingReference: string;
+  status: string;
+  contactEmail: string;
+  contactPhone: string | null;
+  currency: string;
+  totalAmount: string;
+  expiresAt: string | null;
+  confirmedAt: string | null;
+  cancelledAt: string | null;
+  createdAt: string;
+
+  passengers: Array<{
+    id: string;
+    type: "ADULT" | "CHILD" | "INFANT";
+    firstName: string;
+    lastName: string;
+    dateOfBirth: string;
+  }>;
+
+  flights: Array<{
+    id: string;
+    legType: "OUTBOUND" | "RETURN";
+    cabinClass: string;
+    fareAmount: string;
+
+    flight: {
+      id: string;
+      flightNo: string;
+      departureDate: string;
+      departureTime: string;
+      gate: string | null;
+      status: string;
+
+      originAirport: {
+        code: string;
+        name: string;
+      } | null;
+
+      destinationAirport: {
+        code: string;
+        name: string;
+      } | null;
+    };
+
+    seats: Array<{
+      id: string;
+      status: string;
+      holdExpiresAt: string | null;
+      seatNumber: string;
+      bookingPassenger: {
+        id: string;
+        firstName: string;
+        lastName: string;
+      };
+    }>;
+  }>;
+
+  payments: Array<{
+    id: string;
+    amount: string;
+    currency: string;
+    method: string;
+    status: string;
+    transactionReference: string;
+    createdAt: string;
+  }>;
+}
+
+export interface PassengerBookingsResponse {
+  bookings: PassengerBookingRecord[];
+}

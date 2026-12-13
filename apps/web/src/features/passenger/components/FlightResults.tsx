@@ -1,4 +1,7 @@
-import type { PassengerFlightSearchResponse } from "../passenger.types";
+import type {
+  PassengerFlight,
+  PassengerFlightSearchResponse,
+} from "../passenger.types";
 import FlightCard from "./FlightCard";
 import "./FlightResults.css";
 
@@ -6,12 +9,14 @@ interface FlightResultsProps {
   results: PassengerFlightSearchResponse;
   language: "tr" | "en";
   isRoundTrip: boolean;
+  onSelectFlight: (flight: PassengerFlight) => void;
 }
 
 function FlightResults({
   results,
   language,
   isRoundTrip,
+  onSelectFlight,
 }: FlightResultsProps) {
   const tr = language === "tr";
 
@@ -35,11 +40,12 @@ function FlightResults({
 
         {flights.length > 0 ? (
           flights.map((flight) => (
-            <FlightCard
-              key={flight.id}
-              flight={flight}
-              language={language}
-            />
+<FlightCard
+  key={flight.id}
+  flight={flight}
+  language={language}
+  onSelect={() => onSelectFlight(flight)}
+/>
           ))
         ) : (
           <div className="passenger-results-empty">

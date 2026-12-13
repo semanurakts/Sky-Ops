@@ -4,6 +4,7 @@ import "./FlightCard.css";
 interface FlightCardProps {
   flight: PassengerFlight;
   language: "tr" | "en";
+  onSelect: () => void;
 }
 
 function formatDate(
@@ -66,7 +67,11 @@ function formatDuration(
     : `${hours > 0 ? `${hours}h ` : ""}${minutes}m`;
 }
 
-function FlightCard({ flight, language }: FlightCardProps) {
+function FlightCard({
+  flight,
+  language,
+  onSelect,
+}: FlightCardProps) {
   const tr = language === "tr";
 
   const departureAirport = flight.originAirport;
@@ -127,18 +132,21 @@ function FlightCard({ flight, language }: FlightCardProps) {
         </div>
       </div>
 
-      <div className="passenger-flight-footer">
-        <span>
-          <i className="fa-regular fa-calendar" aria-hidden="true" />
-          {formatDate(flight.departureDate, language)}
-        </span>
+<div className="passenger-flight-footer">
+  <span>
+    <i className="fa-regular fa-calendar" aria-hidden="true" />
+    {formatDate(flight.departureDate, language)}
+  </span>
 
-        <span>
-          {tr
-            ? "Fiyat ve koltuk seçimi rezervasyon aşamasında"
-            : "Price and seat selection available during booking"}
-        </span>
-      </div>
+  <button
+    type="button"
+    className="passenger-flight-select-button"
+    onClick={onSelect}
+  >
+    {tr ? "Uçuşu Seç" : "Select Flight"}
+    <i className="fa-solid fa-arrow-right" aria-hidden="true" />
+  </button>
+</div>
     </article>
   );
 }
