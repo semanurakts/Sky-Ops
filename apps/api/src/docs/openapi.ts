@@ -1963,6 +1963,78 @@ flightPerformance: {
       },
     },
 
+    "/passenger/bookings/{bookingId}/cancel": {
+      post: {
+        tags: ["Passenger"],
+        summary: "Cancel a passenger booking",
+        description:
+          "Cancels the authenticated passenger's own PENDING or CONFIRMED booking before any associated flight has departed. Releases held and confirmed seats. Existing payment records are preserved; this endpoint does not issue refunds. Requires passenger authentication and a trusted Origin header.",
+        security: [{ sessionCookie: [] }],
+        parameters: [
+          {
+            name: "bookingId",
+            in: "path",
+            required: true,
+            description: "Booking UUID",
+            schema: {
+              type: "string",
+              format: "uuid",
+            },
+          },
+        ],
+        responses: {
+          "200": {
+            description: "Booking successfully cancelled",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    bookingId: {
+                      type: "string",
+                      format: "uuid",
+                    },
+                    bookingStatus: {
+                      type: "string",
+                      enum: ["CANCELLED"],
+                    },
+                    cancelledAt: {
+                      type: "string",
+                      format: "date-time",
+                    },
+                    releasedSeats: {
+                      type: "integer",
+                    },
+                  },
+                  required: [
+                    "bookingId",
+                    "bookingStatus",
+                    "cancelledAt",
+                    "releasedSeats",
+                  ],
+                },
+              },
+            },
+          },
+          "400": { description: "Invalid booking ID" },
+          "401": { description: "Authentication required" },
+          "403": { description: "PASSENGER role or trusted Origin required" },
+          "404": { description: "Booking not found or not owned by the passenger" },
+          "409": {
+            description:
+              "Booking is no longer cancellable, a flight has departed, or flight information is unavailable",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/ErrorResponse",
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+
     "/passenger/bookings/{bookingId}/pay": {
       post: {
         tags: ["Passenger"],

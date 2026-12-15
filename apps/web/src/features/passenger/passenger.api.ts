@@ -6,6 +6,7 @@ import type {
   PassengerBookingHoldRequest,
   PassengerBookingHoldResponse,
   PassengerPaymentResponse,
+  PassengerCancelBookingResponse,
   PassengerSeatMapResponse,
   PassengerBookingsResponse,
 } from "./passenger.types";
@@ -97,6 +98,17 @@ export function payPassengerBooking(
     {
       method: "POST",
       body: JSON.stringify({ result }),
+    },
+  );
+}
+
+export function cancelPassengerBooking(
+  bookingId: string,
+): Promise<PassengerCancelBookingResponse> {
+  return passengerApi<PassengerCancelBookingResponse>(
+    `/passenger/bookings/${encodeURIComponent(bookingId)}/cancel`,
+    {
+      method: "POST",
     },
   );
 }

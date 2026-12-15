@@ -158,6 +158,13 @@ export interface PassengerPaymentResponse {
   };
 }
 
+export interface PassengerCancelBookingResponse {
+  bookingId: string;
+  bookingStatus: "CANCELLED";
+  cancelledAt: string;
+  releasedSeats: number;
+}
+
 export interface PassengerBookingRecord {
   id: string;
   bookingReference: string;

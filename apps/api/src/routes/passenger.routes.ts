@@ -1692,6 +1692,180 @@ router.post(
 );
 
 router.post(
+  "/bookings/:bookingId/cancel",
+  requireTrustedOrigin,
+  async (req, res, next) => {
+    try {
+      if (!req.auth || req.auth.user.role !== "PASSENGER") {
+        throw new PassengerApiError(
+          401,
+          "UNAUTHENTICATED",
+          "Passenger authentication is required.",
+        );
+      }
+
+      const bookingId = readQueryString(req.params.bookingId);
+
+      if (
+        !bookingId ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+          bookingId,
+        )
+      ) {
+        throw new PassengerApiError(
+          400,
+          "INVALID_BOOKING_ID",
+          "A valid booking ID is required.",
+        );
+      }
+
+      const userId = req.auth.user.id;
+
+      const outcome = await prisma.$transaction(async (tx) => {
+        // Serialize cancellation with payment and other booking operations.
+        const locked = await tx.$queryRaw<Array<{ id: string }>>`
+          SELECT "id"
+          FROM "Booking"
+          WHERE "id" = ${bookingId}::uuid
+          FOR UPDATE
+        `;
+
+        if (locked.length === 0) {
+          throw new PassengerApiError(
+            404,
+            "BOOKING_NOT_FOUND",
+            "Booking could not be found.",
+          );
+        }
+
+        const booking = await tx.booking.findUnique({
+          where: { id: bookingId },
+          select: {
+            id: true,
+            userId: true,
+            status: true,
+          },
+        });
+
+        if (!booking || booking.userId !== userId) {
+          throw new PassengerApiError(
+            404,
+            "BOOKING_NOT_FOUND",
+            "Booking could not be found.",
+          );
+        }
+
+        if (
+          booking.status !== "PENDING" &&
+          booking.status !== "CONFIRMED"
+        ) {
+          throw new PassengerApiError(
+            409,
+            "BOOKING_NOT_CANCELLABLE",
+            "This booking can no longer be cancelled.",
+          );
+        }
+
+        const bookingFlights = await tx.bookingFlight.findMany({
+          where: {
+            bookingId: booking.id,
+          },
+          select: {
+            flight: {
+              select: {
+                departureDate: true,
+                departureTime: true,
+              },
+            },
+          },
+        });
+
+        if (bookingFlights.length === 0) {
+          throw new PassengerApiError(
+            409,
+            "BOOKING_FLIGHTS_UNAVAILABLE",
+            "The booking has no available flight information.",
+          );
+        }
+
+        const now = new Date();
+
+        const departureTimestamps = bookingFlights.map(({ flight }) =>
+          departureTimestamp(
+            flight.departureDate,
+            flight.departureTime,
+          ),
+        );
+
+        if (
+          departureTimestamps.some(
+            (departureTime) => !Number.isFinite(departureTime),
+          )
+        ) {
+          throw new PassengerApiError(
+            409,
+            "BOOKING_FLIGHTS_UNAVAILABLE",
+            "Flight departure information is invalid.",
+          );
+        }
+
+        const hasDeparted = departureTimestamps.some(
+          (departureTime) => departureTime <= now.getTime(),
+        );
+
+        if (hasDeparted) {
+          throw new PassengerApiError(
+            409,
+            "BOOKING_DEPARTED",
+            "A booking cannot be cancelled after one of its flights has departed.",
+          );
+        }
+
+        const releasedSeats = await tx.bookingSeat.updateMany({
+          where: {
+            status: {
+              in: ["HELD", "CONFIRMED"],
+            },
+            bookingFlight: {
+              bookingId: booking.id,
+            },
+          },
+          data: {
+            status: "RELEASED",
+            holdExpiresAt: null,
+          },
+        });
+
+        await tx.booking.update({
+          where: {
+            id: booking.id,
+          },
+          data: {
+            status: "CANCELLED",
+            cancelledAt: now,
+            expiresAt: null,
+          },
+        });
+
+        return {
+          bookingId: booking.id,
+          cancelledAt: now,
+          releasedSeats: releasedSeats.count,
+        };
+      });
+
+      res.status(200).json({
+        bookingId: outcome.bookingId,
+        bookingStatus: "CANCELLED",
+        cancelledAt: outcome.cancelledAt.toISOString(),
+        releasedSeats: outcome.releasedSeats,
+      });
+    } catch (error) {
+      handleError(error, res, next);
+    }
+  },
+);
+router.post(
   "/bookings/:bookingId/pay",
   requireTrustedOrigin,
   async (req, res, next) => {

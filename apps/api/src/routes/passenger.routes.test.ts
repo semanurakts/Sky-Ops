@@ -1846,6 +1846,414 @@ test("Expired bookings cannot be paid and their seats are released", async () =>
   assert.equal(paymentCount, 0);
 });
 
+test("PASSENGER can cancel a pending booking and release its held seats", async () => {
+  const passengerUserId = testUserIds.PASSENGER;
+  assert.ok(passengerUserId);
+
+  const flightId = `out2-${tag}`;
+  const selectedSeat = await prisma.flightSeat.findFirst({
+    where: {
+      flightId,
+      aircraftSeat: {
+        seatNumber: "3A",
+      },
+    },
+    select: {
+      id: true,
+    },
+  });
+
+  assert.ok(selectedSeat);
+
+  const holdExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
+
+  const booking = await prisma.booking.create({
+    data: {
+      bookingReference: `CANP${tag}`,
+      userId: passengerUserId,
+      status: "PENDING",
+      contactEmail: "pending-cancel@example.test",
+      currency: "TRY",
+      totalAmount: "7000.00",
+      expiresAt: holdExpiresAt,
+      passengers: {
+        create: {
+          type: "ADULT",
+          firstName: "Pending",
+          lastName: "Cancellation",
+          dateOfBirth: new Date("1990-01-01T00:00:00.000Z"),
+        },
+      },
+      flights: {
+        create: {
+          flightId,
+          legType: "OUTBOUND",
+          cabinClass: "FIRST",
+          fareAmount: "7000.00",
+        },
+      },
+    },
+    include: {
+      passengers: true,
+      flights: true,
+    },
+  });
+
+  createdBookingIds.push(booking.id);
+
+  await prisma.bookingSeat.create({
+    data: {
+      bookingFlightId: booking.flights[0]!.id,
+      bookingPassengerId: booking.passengers[0]!.id,
+      flightSeatId: selectedSeat.id,
+      status: "HELD",
+      holdExpiresAt,
+    },
+  });
+
+  const response = await request(
+    `/passenger/bookings/${booking.id}/cancel`,
+    "PASSENGER",
+    {
+      method: "POST",
+      origin: trustedOrigin,
+    },
+  );
+
+  assert.equal(response.status, 200);
+
+  const payload = await response.json() as {
+    bookingId: string;
+    bookingStatus: string;
+    cancelledAt: string;
+    releasedSeats: number;
+  };
+
+  assert.equal(payload.bookingId, booking.id);
+  assert.equal(payload.bookingStatus, "CANCELLED");
+  assert.ok(payload.cancelledAt);
+  assert.equal(payload.releasedSeats, 1);
+
+  const savedBooking = await prisma.booking.findUnique({
+    where: { id: booking.id },
+    select: {
+      status: true,
+      cancelledAt: true,
+      expiresAt: true,
+    },
+  });
+
+  assert.ok(savedBooking);
+  assert.equal(savedBooking.status, "CANCELLED");
+  assert.ok(savedBooking.cancelledAt);
+  assert.equal(savedBooking.expiresAt, null);
+
+  const savedSeat = await prisma.bookingSeat.findFirst({
+    where: {
+      bookingFlight: {
+        bookingId: booking.id,
+      },
+      flightSeatId: selectedSeat.id,
+    },
+    select: {
+      status: true,
+      holdExpiresAt: true,
+    },
+  });
+
+  assert.ok(savedSeat);
+  assert.equal(savedSeat.status, "RELEASED");
+  assert.equal(savedSeat.holdExpiresAt, null);
+
+  // A second cancellation attempt must be rejected.
+  const secondResponse = await request(
+    `/passenger/bookings/${booking.id}/cancel`,
+    "PASSENGER",
+    {
+      method: "POST",
+      origin: trustedOrigin,
+    },
+  );
+
+  assert.equal(secondResponse.status, 409);
+  assert.equal(
+    await readError(secondResponse),
+    "BOOKING_NOT_CANCELLABLE",
+  );
+});
+
+test("PASSENGER can cancel a confirmed booking without changing its successful payment", async () => {
+  const passengerUserId = testUserIds.PASSENGER;
+  assert.ok(passengerUserId);
+
+  const flightId = `out2-${tag}`;
+  const selectedSeat = await prisma.flightSeat.findFirst({
+    where: {
+      flightId,
+      aircraftSeat: {
+        seatNumber: "2A",
+      },
+    },
+    select: {
+      id: true,
+    },
+  });
+
+  assert.ok(selectedSeat);
+
+  const confirmedAt = new Date();
+
+  const booking = await prisma.booking.create({
+    data: {
+      bookingReference: `CANS${tag}`,
+      userId: passengerUserId,
+      status: "CONFIRMED",
+      contactEmail: "confirmed-cancel@example.test",
+      currency: "TRY",
+      totalAmount: "3500.00",
+      confirmedAt,
+      passengers: {
+        create: {
+          type: "ADULT",
+          firstName: "Confirmed",
+          lastName: "Cancellation",
+          dateOfBirth: new Date("1990-01-01T00:00:00.000Z"),
+        },
+      },
+      flights: {
+        create: {
+          flightId,
+          legType: "OUTBOUND",
+          cabinClass: "BUSINESS",
+          fareAmount: "3500.00",
+        },
+      },
+    },
+    include: {
+      passengers: true,
+      flights: true,
+    },
+  });
+
+  createdBookingIds.push(booking.id);
+
+  await prisma.bookingSeat.create({
+    data: {
+      bookingFlightId: booking.flights[0]!.id,
+      bookingPassengerId: booking.passengers[0]!.id,
+      flightSeatId: selectedSeat.id,
+      status: "CONFIRMED",
+      holdExpiresAt: null,
+    },
+  });
+
+  const transactionReference = `SIM${randomUUID()
+    .replace(/-/g, "")
+    .toUpperCase()}`;
+
+  const payment = await prisma.payment.create({
+    data: {
+      bookingId: booking.id,
+      amount: "3500.00",
+      currency: "TRY",
+      method: "SIMULATED",
+      status: "SUCCEEDED",
+      transactionReference,
+    },
+  });
+
+  const response = await request(
+    `/passenger/bookings/${booking.id}/cancel`,
+    "PASSENGER",
+    {
+      method: "POST",
+      origin: trustedOrigin,
+    },
+  );
+
+  assert.equal(response.status, 200);
+
+  const payload = await response.json() as {
+    bookingId: string;
+    bookingStatus: string;
+    releasedSeats: number;
+  };
+
+  assert.equal(payload.bookingId, booking.id);
+  assert.equal(payload.bookingStatus, "CANCELLED");
+  assert.equal(payload.releasedSeats, 1);
+
+  const savedBooking = await prisma.booking.findUnique({
+    where: { id: booking.id },
+    select: {
+      status: true,
+      cancelledAt: true,
+    },
+  });
+
+  assert.ok(savedBooking);
+  assert.equal(savedBooking.status, "CANCELLED");
+  assert.ok(savedBooking.cancelledAt);
+
+  const savedPayment = await prisma.payment.findUnique({
+    where: { id: payment.id },
+    select: {
+      status: true,
+      transactionReference: true,
+    },
+  });
+
+  assert.ok(savedPayment);
+  assert.equal(savedPayment.status, "SUCCEEDED");
+  assert.equal(savedPayment.transactionReference, transactionReference);
+
+  const savedSeat = await prisma.bookingSeat.findFirst({
+    where: {
+      bookingFlight: {
+        bookingId: booking.id,
+      },
+      flightSeatId: selectedSeat.id,
+    },
+    select: {
+      status: true,
+    },
+  });
+
+  assert.ok(savedSeat);
+  assert.equal(savedSeat.status, "RELEASED");
+});
+
+test("PASSENGER cannot cancel another user's booking", async () => {
+  const ownerUserId = testUserIds.PASSENGER;
+  assert.ok(ownerUserId);
+
+  const booking = await prisma.booking.create({
+    data: {
+      bookingReference: `OWNC${tag}`,
+      userId: ownerUserId,
+      status: "PENDING",
+      contactEmail: "booking-owner@example.test",
+      currency: "TRY",
+      totalAmount: "1500.00",
+      expiresAt: new Date(Date.now() + 15 * 60 * 1000),
+    },
+  });
+
+  createdBookingIds.push(booking.id);
+
+  const anotherUser = await prisma.user.create({
+    data: {
+      email: `cancel-owner-${randomUUID()}@example.test`,
+      passwordHash: "integration-test-unused",
+      role: "PASSENGER",
+    },
+  });
+
+  createdUserIds.push(anotherUser.id);
+
+  const anotherSession = await createSession(anotherUser.id);
+
+  const response = await request(
+    `/passenger/bookings/${booking.id}/cancel`,
+    "PASSENGER",
+    {
+      method: "POST",
+      origin: trustedOrigin,
+      cookie: anotherSession.token,
+    },
+  );
+
+  assert.equal(response.status, 404);
+  assert.equal(await readError(response), "BOOKING_NOT_FOUND");
+
+  const savedBooking = await prisma.booking.findUnique({
+    where: { id: booking.id },
+    select: {
+      status: true,
+      cancelledAt: true,
+    },
+  });
+
+  assert.equal(savedBooking?.status, "PENDING");
+  assert.equal(savedBooking?.cancelledAt, null);
+});
+
+test("Bookings cannot be cancelled after one of their flights has departed", async () => {
+  const passengerUserId = testUserIds.PASSENGER;
+  assert.ok(passengerUserId);
+
+  const flightId = `past-${tag}`;
+
+  await createTestFlight({
+    id: flightId,
+    flightNo: `P${tag}`,
+    originAirportId,
+    destinationAirportId,
+    route: `${originCode} > ${destinationCode}`,
+    departureDate: dateInDays(-1),
+    departureTime: "12:00",
+    status: "ARRIVED",
+  });
+
+  const booking = await prisma.booking.create({
+    data: {
+      bookingReference: `DEPC${tag}`,
+      userId: passengerUserId,
+      status: "CONFIRMED",
+      contactEmail: "departed-flight@example.test",
+      currency: "TRY",
+      totalAmount: "1500.00",
+      confirmedAt: new Date(),
+      flights: {
+        create: {
+          flightId,
+          legType: "OUTBOUND",
+          cabinClass: "ECONOMY",
+          fareAmount: "1500.00",
+        },
+      },
+    },
+  });
+
+  createdBookingIds.push(booking.id);
+
+  const response = await request(
+    `/passenger/bookings/${booking.id}/cancel`,
+    "PASSENGER",
+    {
+      method: "POST",
+      origin: trustedOrigin,
+    },
+  );
+
+  assert.equal(response.status, 409);
+  assert.equal(await readError(response), "BOOKING_DEPARTED");
+
+  const savedBooking = await prisma.booking.findUnique({
+    where: { id: booking.id },
+    select: {
+      status: true,
+      cancelledAt: true,
+    },
+  });
+
+  assert.equal(savedBooking?.status, "CONFIRMED");
+  assert.equal(savedBooking?.cancelledAt, null);
+});
+
+test("Cancellation endpoint rejects requests without a trusted Origin", async () => {
+  const response = await request(
+    `/passenger/bookings/${randomUUID()}/cancel`,
+    "PASSENGER",
+    {
+      method: "POST",
+    },
+  );
+
+  assert.equal(response.status, 403);
+  assert.equal(await readError(response), "UNTRUSTED_ORIGIN");
+});
+
 export interface PassengerBookingRecord {
   id: string;
   bookingReference: string;
