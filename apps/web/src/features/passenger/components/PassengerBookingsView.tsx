@@ -22,6 +22,10 @@ function PassengerBookingsView({
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
+    const [downloadingBookingId, setDownloadingBookingId] =
+    useState<string | null>(null);
+
+  const [pdfError, setPdfError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -107,6 +111,286 @@ function PassengerBookingsView({
       },
     ).format(value);
   }
+
+
+  async function handleDownloadPDF(
+    booking: PassengerBookingRecord,
+  ): Promise<void> {
+    if (booking.status !== "CONFIRMED" || downloadingBookingId) {
+      return;
+    }
+
+    setDownloadingBookingId(booking.id);
+    setPdfError("");
+
+    let exportHost: HTMLDivElement | null = null;
+
+    const escapeHtml = (value: unknown): string =>
+      String(value ?? "—").replace(/[&<>"']/g, (character) => {
+        const entities: Record<string, string> = {
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        };
+
+        return entities[character]!;
+      });
+
+    try {
+      const [
+        { jsPDF },
+        { default: html2canvas },
+        QRCode,
+      ] = await Promise.all([
+        import("jspdf"),
+        import("html2canvas"),
+        import("qrcode"),
+      ]);
+
+      if (booking.flights.length === 0) {
+        throw new Error("No flight information is available.");
+      }
+
+      const pdf = new jsPDF({
+        orientation: "portrait",
+        unit: "mm",
+        format: "a4",
+        compress: true,
+      });
+
+      for (
+        let flightIndex = 0;
+        flightIndex < booking.flights.length;
+        flightIndex++
+      ) {
+        const bookingFlight = booking.flights[flightIndex]!;
+        const flight = bookingFlight.flight;
+
+        const qrDataUrl = await QRCode.toDataURL(
+          booking.bookingReference,
+          {
+            errorCorrectionLevel: "M",
+            margin: 1,
+            width: 280,
+          },
+        );
+
+        const passengerRows = booking.passengers.map((passenger) => {
+          const assignedSeat = bookingFlight.seats.find(
+            (seat) => seat.bookingPassenger.id === passenger.id,
+          );
+
+          return `
+            <tr>
+              <td>${escapeHtml(passenger.firstName)} ${escapeHtml(passenger.lastName)}</td>
+              <td>${escapeHtml(passenger.type)}</td>
+              <td>${escapeHtml(assignedSeat?.seatNumber ?? "—")}</td>
+            </tr>
+          `;
+        }).join("");
+
+        const origin = flight.originAirport?.code ?? "—";
+        const destination = flight.destinationAirport?.code ?? "—";
+
+        exportHost = document.createElement("div");
+
+        Object.assign(exportHost.style, {
+          position: "fixed",
+          top: "0",
+          left: "-10000px",
+          width: "794px",
+          boxSizing: "border-box",
+          background: "#ffffff",
+          color: "#172033",
+          fontFamily: "Arial, Helvetica, sans-serif",
+          zIndex: "-1",
+          pointerEvents: "none",
+        });
+
+        exportHost.innerHTML = `
+          <div style="padding:42px;background:#ffffff;box-sizing:border-box;">
+            <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #173b68;padding-bottom:22px;">
+              <div>
+                <div style="font-size:34px;font-weight:800;color:#173b68;letter-spacing:2px;">SKYOPS</div>
+                <div style="font-size:15px;color:#65748b;margin-top:5px;">
+                  ${tr ? "ELEKTRONİK YOLCU BİLETİ" : "ELECTRONIC PASSENGER TICKET"}
+                </div>
+              </div>
+              <div style="text-align:center;">
+                <img src="${qrDataUrl}" alt="Booking reference QR code" style="width:125px;height:125px;" />
+                <div style="font-size:11px;color:#65748b;margin-top:5px;">
+                  ${tr ? "Rezervasyon QR kodu" : "Booking QR code"}
+                </div>
+              </div>
+            </div>
+
+            <div style="margin-top:25px;padding:20px;background:#f0f5fb;border-radius:12px;">
+              <div style="font-size:12px;color:#65748b;">
+                ${tr ? "REZERVASYON KODU" : "BOOKING REFERENCE"}
+              </div>
+              <div style="font-size:24px;font-weight:800;color:#173b68;margin-top:7px;">
+                ${escapeHtml(booking.bookingReference)}
+              </div>
+              <div style="font-size:12px;color:#24834b;margin-top:8px;font-weight:700;">
+                ${tr ? "REZERVASYON ONAYLANDI" : "BOOKING CONFIRMED"}
+              </div>
+            </div>
+
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:30px;">
+              <div style="font-size:28px;font-weight:800;">${escapeHtml(origin)}</div>
+              <div style="font-size:25px;color:#4384c5;">✈</div>
+              <div style="font-size:28px;font-weight:800;">${escapeHtml(destination)}</div>
+            </div>
+
+            <div style="display:flex;justify-content:space-between;margin-top:8px;color:#65748b;font-size:12px;">
+              <span>${escapeHtml(flight.originAirport?.name ?? "")}</span>
+              <span>${escapeHtml(flight.destinationAirport?.name ?? "")}</span>
+            </div>
+
+            <div style="margin-top:27px;border:1px solid #dce3ec;border-radius:10px;overflow:hidden;">
+              <div style="background:#173b68;color:#ffffff;padding:13px 17px;font-weight:700;">
+                ${tr ? "UÇUŞ BİLGİLERİ" : "FLIGHT INFORMATION"}
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;padding:20px;">
+                <div>
+                  <div style="font-size:11px;color:#65748b;">${tr ? "Uçuş numarası" : "Flight number"}</div>
+                  <div style="font-size:17px;font-weight:700;margin-top:5px;">${escapeHtml(flight.flightNo)}</div>
+                </div>
+                <div>
+                  <div style="font-size:11px;color:#65748b;">${tr ? "Kabin sınıfı" : "Cabin class"}</div>
+                  <div style="font-size:17px;font-weight:700;margin-top:5px;">${escapeHtml(bookingFlight.cabinClass)}</div>
+                </div>
+                <div>
+                  <div style="font-size:11px;color:#65748b;">${tr ? "Uçuş tarihi" : "Flight date"}</div>
+                  <div style="font-size:17px;font-weight:700;margin-top:5px;">${escapeHtml(formatDate(flight.departureDate))}</div>
+                </div>
+                <div>
+                  <div style="font-size:11px;color:#65748b;">${tr ? "Kalkış saati" : "Departure time"}</div>
+                  <div style="font-size:17px;font-weight:700;margin-top:5px;">${escapeHtml(flight.departureTime)}</div>
+                </div>
+                <div>
+                  <div style="font-size:11px;color:#65748b;">${tr ? "Kapı" : "Gate"}</div>
+                  <div style="font-size:17px;font-weight:700;margin-top:5px;">${escapeHtml(flight.gate ?? "—")}</div>
+                </div>
+                <div>
+                  <div style="font-size:11px;color:#65748b;">${tr ? "Uçuş ücreti" : "Flight fare"}</div>
+                  <div style="font-size:17px;font-weight:700;margin-top:5px;">${escapeHtml(formatAmount(bookingFlight.fareAmount, booking.currency))}</div>
+                </div>
+              </div>
+            </div>
+
+            <div style="margin-top:28px;">
+              <div style="font-size:16px;font-weight:700;margin-bottom:12px;">
+                ${tr ? "YOLCU VE KOLTUK BİLGİLERİ" : "PASSENGER AND SEAT DETAILS"}
+              </div>
+              <table style="width:100%;border-collapse:collapse;font-size:13px;">
+                <thead>
+                  <tr style="background:#edf2f8;text-align:left;">
+                    <th style="padding:12px;border-bottom:1px solid #dce3ec;">${tr ? "Yolcu adı" : "Passenger name"}</th>
+                    <th style="padding:12px;border-bottom:1px solid #dce3ec;">${tr ? "Tip" : "Type"}</th>
+                    <th style="padding:12px;border-bottom:1px solid #dce3ec;">${tr ? "Koltuk" : "Seat"}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${passengerRows}
+                </tbody>
+              </table>
+            </div>
+
+            <div style="margin-top:28px;padding:18px;background:#f0f5fb;border-radius:10px;display:flex;justify-content:space-between;align-items:center;">
+              <div>
+                <div style="font-size:11px;color:#65748b;">${tr ? "TOPLAM REZERVASYON TUTARI" : "TOTAL BOOKING AMOUNT"}</div>
+                <div style="font-size:23px;font-weight:800;color:#173b68;margin-top:5px;">
+                  ${escapeHtml(formatAmount(booking.totalAmount, booking.currency))}
+                </div>
+              </div>
+              <div style="text-align:right;">
+                <div style="font-size:11px;color:#65748b;">${tr ? "ÖDEME DURUMU" : "PAYMENT STATUS"}</div>
+                <div style="font-size:14px;font-weight:800;color:#24834b;margin-top:5px;">
+                  CONFIRMED
+                </div>
+              </div>
+            </div>
+
+            <div style="border-top:1px solid #dce3ec;margin-top:30px;padding-top:17px;font-size:11px;color:#65748b;line-height:1.6;">
+              ${tr
+                ? "Bu belge elektronik biletinizdir. Havalimanında geçerli kimlik belgenizle birlikte ibraz ediniz. QR kodu rezervasyon referansınızı içerir."
+                : "This document is your electronic ticket. Present it with a valid identification document at the airport. The QR code contains your booking reference."}
+              <div style="margin-top:12px;font-weight:700;">SKYOPS AIRLINE MANAGEMENT SYSTEM</div>
+            </div>
+          </div>
+        `;
+
+        document.body.appendChild(exportHost);
+
+        await document.fonts.ready;
+
+        const qrImage = exportHost.querySelector("img");
+
+        if (qrImage) {
+          await qrImage.decode();
+        }
+
+        const canvas = await html2canvas(exportHost, {
+          scale: 2,
+          backgroundColor: "#ffffff",
+          logging: false,
+          useCORS: true,
+          scrollX: 0,
+          scrollY: 0,
+        });
+
+        const imageData = canvas.toDataURL("image/png");
+
+        if (flightIndex > 0) {
+          pdf.addPage();
+        }
+
+        const pageWidth = pdf.internal.pageSize.getWidth();
+        const pageHeight = pdf.internal.pageSize.getHeight();
+        const margin = 10;
+
+        const availableWidth = pageWidth - margin * 2;
+        const availableHeight = pageHeight - margin * 2;
+
+        const scale = Math.min(
+          availableWidth / canvas.width,
+          availableHeight / canvas.height,
+        );
+
+        const imageWidth = canvas.width * scale;
+        const imageHeight = canvas.height * scale;
+
+        pdf.addImage(
+          imageData,
+          "PNG",
+          (pageWidth - imageWidth) / 2,
+          margin,
+          imageWidth,
+          imageHeight,
+        );
+
+        exportHost.remove();
+        exportHost = null;
+      }
+
+      pdf.save(`SkyOps-Ticket-${booking.bookingReference}.pdf`);
+    } catch (err) {
+      setPdfError(
+        err instanceof Error
+          ? err.message
+          : tr
+            ? "PDF bileti oluşturulamadı."
+            : "Could not generate the PDF ticket.",
+      );
+    } finally {
+      exportHost?.remove();
+      setDownloadingBookingId(null);
+    }
+  }
+
 
   return (
     <section className="container py-4">
@@ -353,6 +637,34 @@ function PassengerBookingsView({
                     tr ? "tr-TR" : "en-US",
                   )}
                 </div>
+                                {booking.status === "CONFIRMED" && (
+                  <div className="mt-4 pt-3 border-top">
+                    {pdfError && (
+                      <div className="alert alert-danger" role="alert">
+                        {pdfError}
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      disabled={downloadingBookingId !== null}
+                      onClick={() => void handleDownloadPDF(booking)}
+                    >
+                      {downloadingBookingId === booking.id ? (
+                        <>
+                          <i className="fas fa-spinner fa-spin me-2" />
+                          {tr ? "PDF hazırlanıyor..." : "Generating PDF..."}
+                        </>
+                      ) : (
+                        <>
+                          <i className="fas fa-file-pdf me-2" />
+                          {tr ? "PDF Bilet İndir" : "Download PDF Ticket"}
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )}
               </div>
             </article>
           ))}
