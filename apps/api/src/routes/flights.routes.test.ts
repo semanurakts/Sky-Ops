@@ -15,7 +15,7 @@ import { runFlightOperations } from "../services/flight-operations.service.js";
 
 const trustedOrigin = "http://localhost:5173";
 
-type TestRole = "ADMIN" | "STAFF" | "PASSENGER";
+type TestRole = "SYSTEM_ADMIN" | "STAFF" | "PASSENGER";
 
 const createdUserIds: string[] = [];
 const createdFlightIds: string[] = [];
@@ -241,7 +241,7 @@ sameCityAirportId = `same-${tag}`;
 
   createdPersonnelIds.push(pilotId, ...crewIds);
 
-  await createTestUser("ADMIN");
+  await createTestUser("SYSTEM_ADMIN");
   await createTestUser("STAFF");
   await createTestUser("PASSENGER");
 
@@ -410,7 +410,7 @@ test("PASSENGER cannot create flights", async () => {
 
 test("Flight creation rejects requests without a trusted Origin", async () => {
   const response = await request("/flights", {
-    role: "ADMIN",
+    role: "SYSTEM_ADMIN",
     method: "POST",
     body: makeFlightInput(),
   });
@@ -435,7 +435,7 @@ test("PASSENGER cannot run flight operations", async () => {
 
 test("Flight operations reject requests without a trusted Origin", async () => {
   const response = await request("/flights/operations/run", {
-    role: "ADMIN",
+    role: "SYSTEM_ADMIN",
     method: "POST",
     body: {
       today: dateInDays(0),
@@ -449,7 +449,7 @@ test("Flight operations reject requests without a trusted Origin", async () => {
 
 test("Flight operations reject invalid local clock values", async () => {
   const response = await request("/flights/operations/run", {
-    role: "ADMIN",
+    role: "SYSTEM_ADMIN",
     method: "POST",
     origin: trustedOrigin,
     body: {
@@ -464,7 +464,7 @@ test("Flight operations reject invalid local clock values", async () => {
 
 test("Flight creation validates required fields", async () => {
   const response = await request("/flights", {
-    role: "ADMIN",
+    role: "SYSTEM_ADMIN",
     method: "POST",
     origin: trustedOrigin,
     body: {},
@@ -500,7 +500,7 @@ test("STAFF can create a valid flight", async () => {
 
 test("Flights between airports in the same city are rejected", async () => {
   const response = await request("/flights", {
-    role: "ADMIN",
+    role: "SYSTEM_ADMIN",
     method: "POST",
     origin: trustedOrigin,
     body: makeFlightInput({
@@ -517,7 +517,7 @@ test("Flights between airports in the same city are rejected", async () => {
 
 test("Duplicate active flight numbers are rejected", async () => {
   const response = await request("/flights", {
-    role: "ADMIN",
+    role: "SYSTEM_ADMIN",
     method: "POST",
     origin: trustedOrigin,
     body: makeFlightInput({
@@ -532,7 +532,7 @@ test("Duplicate active flight numbers are rejected", async () => {
 
 test("Gate time conflicts are rejected", async () => {
   const response = await request("/flights", {
-    role: "ADMIN",
+    role: "SYSTEM_ADMIN",
     method: "POST",
     origin: trustedOrigin,
     body: makeFlightInput({
@@ -547,7 +547,7 @@ test("Gate time conflicts are rejected", async () => {
 
 test("Personnel schedule conflicts are rejected", async () => {
   const response = await request("/flights", {
-    role: "ADMIN",
+    role: "SYSTEM_ADMIN",
     method: "POST",
     origin: trustedOrigin,
     body: makeFlightInput({
@@ -608,7 +608,7 @@ test("Invalid flight status transitions are rejected", async () => {
   const response = await request(
     `/flights/${encodeURIComponent(createdFlightIds[0])}/status`,
     {
-      role: "ADMIN",
+      role: "SYSTEM_ADMIN",
       method: "PATCH",
       origin: trustedOrigin,
       body: { status: "ARRIVED" },
@@ -643,7 +643,7 @@ await prisma.flightAircraft.create({
     const response = await request(
       `/flights/${encodeURIComponent(flightId)}/status`,
       {
-        role: "ADMIN",
+        role: "SYSTEM_ADMIN",
         method: "PATCH",
         origin: trustedOrigin,
         body: { status },
@@ -699,7 +699,7 @@ test("Arrived flights cannot be edited", async () => {
   const response = await request(
     `/flights/${encodeURIComponent(createdFlightIds[0])}`,
     {
-      role: "ADMIN",
+      role: "SYSTEM_ADMIN",
       method: "PUT",
       origin: trustedOrigin,
       body: makeFlightInput({
@@ -715,7 +715,7 @@ test("Arrived flights cannot be edited", async () => {
 
 test("Scheduled flights can be cancelled", async () => {
   const response = await request("/flights", {
-    role: "ADMIN",
+    role: "SYSTEM_ADMIN",
     method: "POST",
     origin: trustedOrigin,
     body: makeFlightInput({
@@ -736,7 +736,7 @@ test("Scheduled flights can be cancelled", async () => {
   const cancelResponse = await request(
     `/flights/${encodeURIComponent(created.flight.id)}/status`,
     {
-      role: "ADMIN",
+      role: "SYSTEM_ADMIN",
       method: "PATCH",
       origin: trustedOrigin,
       body: { status: "CANCELLED" },
@@ -894,7 +894,7 @@ test("Arrived flights cannot be deleted", async () => {
   const response = await request(
     `/flights/${encodeURIComponent(createdFlightIds[0])}`,
     {
-      role: "ADMIN",
+      role: "SYSTEM_ADMIN",
       method: "DELETE",
       origin: trustedOrigin,
     },
@@ -906,7 +906,7 @@ test("Arrived flights cannot be deleted", async () => {
 
 test("Future scheduled flights can be deleted", async () => {
   const createResponse = await request("/flights", {
-    role: "ADMIN",
+    role: "SYSTEM_ADMIN",
     method: "POST",
     origin: trustedOrigin,
     body: makeFlightInput({
@@ -928,7 +928,7 @@ test("Future scheduled flights can be deleted", async () => {
   const deleteResponse = await request(
     `/flights/${encodeURIComponent(created.flight.id)}`,
     {
-      role: "ADMIN",
+      role: "SYSTEM_ADMIN",
       method: "DELETE",
       origin: trustedOrigin,
     },
@@ -995,7 +995,7 @@ test("Arriving a flight updates assigned personnel location and fatigue", async 
   createdPersonnelIds.push(arrivalPilotId, ...arrivalCrewIds);
 
   const createResponse = await request("/flights", {
-    role: "ADMIN",
+    role: "SYSTEM_ADMIN",
     method: "POST",
     origin: trustedOrigin,
     body: makeFlightInput({
@@ -1020,7 +1020,7 @@ test("Arriving a flight updates assigned personnel location and fatigue", async 
     const response = await request(
       `/flights/${encodeURIComponent(created.flight.id)}/status`,
       {
-        role: "ADMIN",
+        role: "SYSTEM_ADMIN",
         method: "PATCH",
         origin: trustedOrigin,
         body: { status },
@@ -1139,7 +1139,7 @@ test("Flight operations automatically arrive flights after configured route dura
   const departureDate = dateInDays(5);
 
   const createResponse = await request("/flights", {
-    role: "ADMIN",
+    role: "SYSTEM_ADMIN",
     method: "POST",
     origin: trustedOrigin,
     body: makeFlightInput({

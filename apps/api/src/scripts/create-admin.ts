@@ -85,7 +85,7 @@ function askHidden(question: string): Promise<string> {
 
 async function main(): Promise<void> {
   const existingAdmin = await prisma.user.findFirst({
-    where: { role: "ADMIN" },
+    where: { role: "SYSTEM_ADMIN" },
     select: { id: true },
   });
 
@@ -133,7 +133,7 @@ async function main(): Promise<void> {
     data: {
       email,
       passwordHash,
-      role: "ADMIN",
+      role: "SYSTEM_ADMIN",
       isActive: true,
     },
     select: {

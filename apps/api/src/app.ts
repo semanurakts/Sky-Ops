@@ -1,4 +1,3 @@
-
 import express, {
   type ErrorRequestHandler,
   type RequestHandler,
@@ -37,11 +36,11 @@ app.use(cookieParser());
 // Limit JSON request body size.
 app.use(express.json({ limit: "1mb" }));
 
-// In production, only authenticated Admin users can access API docs.
+// In production, only authenticated SYSTEM_ADMIN users can access API docs.
 // In development, docs are available without authentication.
 const docsAccess: RequestHandler[] =
   process.env.NODE_ENV === "production"
-    ? [requireSession, requireRole("ADMIN")]
+    ? [requireSession, requireRole("SYSTEM_ADMIN")]
     : [];
 
 // Swagger UI requires inline initialization scripts and styles.
@@ -80,72 +79,100 @@ app.use(
   swaggerUi.setup(openApiDocument),
 );
 
-// Public endpoints
+// Public endpoints.
 app.use("/health", healthRouter);
 app.use("/auth", authRouter);
 
-// Admin user management: authenticated Admin users only.
+// --------------------------------------------------
+// SYSTEM ADMINISTRATION
+// --------------------------------------------------
+
+// User and role management.
+// Only SYSTEM_ADMIN users can manage user accounts.
 app.use(
   "/admin/users",
   requireSession,
-  requireRole("ADMIN"),
+  requireRole("SYSTEM_ADMIN"),
   adminUsersRouter,
 );
-// Aircraft fleet management: authenticated Admin users only.
+
+// --------------------------------------------------
+// OPERATIONS MANAGEMENT
+// --------------------------------------------------
+
+// Aircraft fleet management.
+// Accessible by SYSTEM_ADMIN and OPERATIONS_ADMIN.
 app.use(
   "/admin/aircraft",
   requireSession,
-  requireRole("ADMIN"),
+  requireRole("SYSTEM_ADMIN", "OPERATIONS_ADMIN"),
   aircraftRouter,
 );
-// Personnel management: authenticated Admin users only.
+
+// Personnel management.
+// Accessible by SYSTEM_ADMIN and OPERATIONS_ADMIN.
 app.use(
   "/personnel",
   requireSession,
-  requireRole("ADMIN"),
+  requireRole("SYSTEM_ADMIN", "OPERATIONS_ADMIN"),
   personnelRouter,
 );
 
-// Reports: authenticated Admin users only.
+// Operational reports.
+// Accessible by SYSTEM_ADMIN and OPERATIONS_ADMIN.
 app.use(
   "/reports",
   requireSession,
-  requireRole("ADMIN"),
+  requireRole("SYSTEM_ADMIN", "OPERATIONS_ADMIN"),
   reportsRouter,
 );
 
-// Flight archive: authenticated Admin users only.
+// Read-only flight archive.
+// Accessible by SYSTEM_ADMIN and OPERATIONS_ADMIN.
 app.use(
   "/archive",
   requireSession,
-  requireRole("ADMIN"),
+  requireRole("SYSTEM_ADMIN", "OPERATIONS_ADMIN"),
   archiveRouter,
 );
 
-// Flight management: authenticated Staff and Admin only.
+// --------------------------------------------------
+// FLIGHT OPERATIONS DASHBOARD
+// --------------------------------------------------
+
+// Flight management.
+// Accessible by SYSTEM_ADMIN, OPERATIONS_ADMIN and STAFF.
 app.use(
   "/flights",
   requireSession,
-  requireRole("ADMIN", "STAFF"),
+  requireRole("SYSTEM_ADMIN", "OPERATIONS_ADMIN", "STAFF"),
   flightsRouter,
 );
 
-// Dashboard: authenticated Staff and Admin only
+// Dashboard flight data.
+// Accessible by SYSTEM_ADMIN, OPERATIONS_ADMIN and STAFF.
 app.use(
   "/dashboard/flights",
   requireSession,
-  requireRole("ADMIN", "STAFF"),
+  requireRole("SYSTEM_ADMIN", "OPERATIONS_ADMIN", "STAFF"),
   dashboardFlightsRouter,
 );
 
+// Main operations dashboard.
+// Accessible by SYSTEM_ADMIN, OPERATIONS_ADMIN and STAFF.
 app.use(
   "/dashboard",
   requireSession,
-  requireRole("ADMIN", "STAFF"),
+  requireRole("SYSTEM_ADMIN", "OPERATIONS_ADMIN", "STAFF"),
   dashboardRouter,
 );
 
-// Passenger flight search: authenticated Passenger users only.
+// --------------------------------------------------
+// PASSENGER PORTAL
+// --------------------------------------------------
+
+// Passenger flight search and booking.
+// Only PASSENGER users can access these endpoints.
 app.use(
   "/passenger",
   requireSession,
@@ -153,7 +180,10 @@ app.use(
   passengerRouter,
 );
 
-// Not found handler.
+// --------------------------------------------------
+// NOT FOUND HANDLER
+// --------------------------------------------------
+
 app.use((_req, res) => {
   res.status(404).json({
     error: {
@@ -163,7 +193,10 @@ app.use((_req, res) => {
   });
 });
 
-// Global error handler.
+// --------------------------------------------------
+// GLOBAL ERROR HANDLER
+// --------------------------------------------------
+
 const errorHandler: ErrorRequestHandler = (
   error,
   _req,

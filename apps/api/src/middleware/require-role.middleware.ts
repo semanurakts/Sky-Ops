@@ -1,7 +1,11 @@
 
 import type { RequestHandler } from "express";
 
-export type AppRole = "ADMIN" | "STAFF" | "PASSENGER";
+export type AppRole =
+  | "SYSTEM_ADMIN"
+  | "OPERATIONS_ADMIN"
+  | "STAFF"
+  | "PASSENGER";
 
 export function requireRole(
   ...allowedRoles: AppRole[]

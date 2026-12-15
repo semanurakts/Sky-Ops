@@ -19,7 +19,7 @@ const createdUserIds: string[] = [];
 const cookies: Record<string, string> = {};
 
 async function createTestUser(
-  role: "ADMIN" | "STAFF" | "PASSENGER",
+  role: "SYSTEM_ADMIN" | "STAFF" | "PASSENGER",
 ): Promise<string> {
   const user = await prisma.user.create({
     data: {
@@ -37,7 +37,7 @@ async function createTestUser(
 }
 
 before(async () => {
-  cookies.ADMIN = await createTestUser("ADMIN");
+  cookies.SYSTEM_ADMIN = await createTestUser("SYSTEM_ADMIN");
   cookies.STAFF = await createTestUser("STAFF");
   cookies.PASSENGER = await createTestUser("PASSENGER");
 
@@ -104,10 +104,10 @@ test("STAFF can access dashboard overview", async () => {
   assert.equal(response.status, 200);
 });
 
-test("ADMIN can access dashboard overview", async () => {
+test("SYSTEM_ADMIN can access dashboard overview", async () => {
   const response = await requestDashboard(
     "/dashboard/overview",
-    cookies.ADMIN,
+    cookies.SYSTEM_ADMIN,
   );
   assert.equal(response.status, 200);
 });
@@ -133,10 +133,10 @@ test("STAFF can access flight list", async () => {
   assert.equal(response.status, 200);
 });
 
-test("ADMIN can access flight list", async () => {
+test("SYSTEM_ADMIN can access flight list", async () => {
   const response = await requestDashboard(
     "/dashboard/flights",
-    cookies.ADMIN,
+    cookies.SYSTEM_ADMIN,
   );
   assert.equal(response.status, 200);
 });

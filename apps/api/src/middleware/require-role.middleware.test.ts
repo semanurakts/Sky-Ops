@@ -14,7 +14,8 @@ let baseUrl: string;
 let server: ReturnType<typeof app.listen>;
 
 const testRoles: AppRole[] = [
-  "ADMIN",
+  "SYSTEM_ADMIN",
+  "OPERATIONS_ADMIN",
   "STAFF",
   "PASSENGER",
 ];
@@ -42,8 +43,16 @@ app.use((req, _res, next) => {
 });
 
 app.get(
-  "/admin",
-  requireRole("ADMIN"),
+  "/system-admin",
+  requireRole("SYSTEM_ADMIN"),
+  (_req, res) => {
+    res.status(200).json({ success: true });
+  },
+);
+
+app.get(
+  "/operations",
+  requireRole("SYSTEM_ADMIN", "OPERATIONS_ADMIN"),
   (_req, res) => {
     res.status(200).json({ success: true });
   },
@@ -51,7 +60,7 @@ app.get(
 
 app.get(
   "/staff",
-  requireRole("ADMIN", "STAFF"),
+  requireRole("SYSTEM_ADMIN", "OPERATIONS_ADMIN", "STAFF"),
   (_req, res) => {
     res.status(200).json({ success: true });
   },
@@ -81,34 +90,73 @@ after(async () => {
   }
 });
 
-test("Unauthenticated users cannot access admin routes", async () => {
-  const response = await fetch(`${baseUrl}/admin`);
-
+test("Unauthenticated users cannot access system admin routes", async () => {
+  const response = await fetch(`${baseUrl}/system-admin`);
   assert.equal(response.status, 401);
 });
 
-test("PASSENGER cannot access admin routes", async () => {
-  const response = await fetch(`${baseUrl}/admin`, {
+test("PASSENGER cannot access system admin routes", async () => {
+  const response = await fetch(`${baseUrl}/system-admin`, {
     headers: { "x-test-role": "PASSENGER" },
   });
 
   assert.equal(response.status, 403);
 });
 
-test("STAFF cannot access admin-only routes", async () => {
-  const response = await fetch(`${baseUrl}/admin`, {
+test("STAFF cannot access system admin routes", async () => {
+  const response = await fetch(`${baseUrl}/system-admin`, {
     headers: { "x-test-role": "STAFF" },
   });
 
   assert.equal(response.status, 403);
 });
 
-test("ADMIN can access admin routes", async () => {
-  const response = await fetch(`${baseUrl}/admin`, {
-    headers: { "x-test-role": "ADMIN" },
+test("OPERATIONS_ADMIN cannot access system admin routes", async () => {
+  const response = await fetch(`${baseUrl}/system-admin`, {
+    headers: { "x-test-role": "OPERATIONS_ADMIN" },
+  });
+
+  assert.equal(response.status, 403);
+});
+
+test("SYSTEM_ADMIN can access system admin routes", async () => {
+  const response = await fetch(`${baseUrl}/system-admin`, {
+    headers: { "x-test-role": "SYSTEM_ADMIN" },
   });
 
   assert.equal(response.status, 200);
+});
+
+test("OPERATIONS_ADMIN can access operations routes", async () => {
+  const response = await fetch(`${baseUrl}/operations`, {
+    headers: { "x-test-role": "OPERATIONS_ADMIN" },
+  });
+
+  assert.equal(response.status, 200);
+});
+
+test("SYSTEM_ADMIN can access operations routes", async () => {
+  const response = await fetch(`${baseUrl}/operations`, {
+    headers: { "x-test-role": "SYSTEM_ADMIN" },
+  });
+
+  assert.equal(response.status, 200);
+});
+
+test("STAFF cannot access admin-only operations routes", async () => {
+  const response = await fetch(`${baseUrl}/operations`, {
+    headers: { "x-test-role": "STAFF" },
+  });
+
+  assert.equal(response.status, 403);
+});
+
+test("PASSENGER cannot access operations routes", async () => {
+  const response = await fetch(`${baseUrl}/operations`, {
+    headers: { "x-test-role": "PASSENGER" },
+  });
+
+  assert.equal(response.status, 403);
 });
 
 test("STAFF can access staff routes", async () => {
@@ -119,9 +167,17 @@ test("STAFF can access staff routes", async () => {
   assert.equal(response.status, 200);
 });
 
-test("ADMIN can access staff routes", async () => {
+test("OPERATIONS_ADMIN can access staff routes", async () => {
   const response = await fetch(`${baseUrl}/staff`, {
-    headers: { "x-test-role": "ADMIN" },
+    headers: { "x-test-role": "OPERATIONS_ADMIN" },
+  });
+
+  assert.equal(response.status, 200);
+});
+
+test("SYSTEM_ADMIN can access staff routes", async () => {
+  const response = await fetch(`${baseUrl}/staff`, {
+    headers: { "x-test-role": "SYSTEM_ADMIN" },
   });
 
   assert.equal(response.status, 200);

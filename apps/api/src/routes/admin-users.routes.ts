@@ -1,3 +1,4 @@
+
 import { Router } from "express";
 
 import { prisma } from "../lib/prisma.js";
@@ -6,8 +7,15 @@ import { requireTrustedOrigin } from "../middleware/origin.middleware.js";
 
 const router = Router();
 
-const USER_ROLES = ["ADMIN", "STAFF", "PASSENGER"] as const;
-type UserRole = (typeof USER_ROLES)[number];
+// SYSTEM_ADMIN cannot be assigned through the user management API.
+// A new SYSTEM_ADMIN must be provisioned through the secure admin script.
+const USER_ROLES = [
+  "OPERATIONS_ADMIN",
+  "STAFF",
+  "PASSENGER",
+] as const;
+
+type AssignableUserRole = (typeof USER_ROLES)[number];
 
 // Never expose passwordHash through user management endpoints.
 const USER_SELECT = {
@@ -31,9 +39,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function isValidRole(value: unknown): value is UserRole {
-  return typeof value === "string" &&
-    USER_ROLES.includes(value as UserRole);
+function isValidRole(value: unknown): value is AssignableUserRole {
+  return (
+    typeof value === "string" &&
+    USER_ROLES.includes(value as AssignableUserRole)
+  );
 }
 
 function hasPrismaCode(error: unknown, code: string): boolean {
@@ -66,12 +76,9 @@ function isTransactionConflict(error: unknown): boolean {
 
   return (
     ("originalCode" in cause && cause.originalCode === "40001") ||
-    ("kind" in cause &&
-      cause.kind === "TransactionWriteConflict")
+    ("kind" in cause && cause.kind === "TransactionWriteConflict")
   );
 }
-
-
 
 function getSingleRouteParam(
   value: string | string[] | undefined,
@@ -84,7 +91,7 @@ function getSingleRouteParam(
 }
 
 // GET /admin/users
-// List user accounts. ADMIN access is enforced in app.ts.
+// List user accounts. SYSTEM_ADMIN access is enforced in app.ts.
 router.get("/", async (_req, res, next) => {
   try {
     const users = await prisma.user.findMany({
@@ -156,7 +163,12 @@ router.post("/", requireTrustedOrigin, async (req, res, next) => {
       email.length <= 254 &&
       /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
-    if (!validEmail || password.length < 14 || password.length > 1024 || !personnelId) {
+    if (
+      !validEmail ||
+      password.length < 14 ||
+      password.length > 1024 ||
+      !personnelId
+    ) {
       return res.status(400).json({
         error: {
           code: "INVALID_REQUEST",
@@ -251,16 +263,17 @@ router.post("/", requireTrustedOrigin, async (req, res, next) => {
 // Change an account's application role.
 router.patch("/:id/role", requireTrustedOrigin, async (req, res, next) => {
   try {
-const userId = getSingleRouteParam(req.params.id);
+    const userId = getSingleRouteParam(req.params.id);
 
-if (!userId) {
-  return res.status(400).json({
-    error: {
-      code: "INVALID_USER_ID",
-      message: "A valid user ID is required.",
-    },
-  });
-}
+    if (!userId) {
+      return res.status(400).json({
+        error: {
+          code: "INVALID_USER_ID",
+          message: "A valid user ID is required.",
+        },
+      });
+    }
+
     const actorId = req.auth?.user.id;
     const body = isRecord(req.body) ? req.body : {};
     const nextRole = body.role;
@@ -278,7 +291,8 @@ if (!userId) {
       return res.status(400).json({
         error: {
           code: "INVALID_ROLE",
-          message: "A valid user role is required.",
+          message:
+            "A valid assignable role is required. SYSTEM_ADMIN cannot be assigned through this endpoint.",
         },
       });
     }
@@ -299,28 +313,17 @@ if (!userId) {
           return { kind: "NOT_FOUND" } as const;
         }
 
-        if (target.id === actorId && nextRole !== "ADMIN") {
+        // Prevent an administrator from changing their own role.
+        if (target.id === actorId) {
           return { kind: "SELF_ROLE_CHANGE" } as const;
         }
 
-        if (
-          target.role === "ADMIN" &&
-          target.isActive &&
-          nextRole !== "ADMIN"
-        ) {
-          const activeAdmins = await tx.user.count({
-            where: {
-              role: "ADMIN",
-              isActive: true,
-            },
-          });
-
-          if (activeAdmins <= 1) {
-            return { kind: "LAST_ACTIVE_ADMIN" } as const;
-          }
+        // SYSTEM_ADMIN accounts cannot be demoted through this endpoint.
+        if (target.role === "SYSTEM_ADMIN") {
+          return { kind: "SYSTEM_ADMIN_ROLE_PROTECTED" } as const;
         }
 
-        let personnelId = target.personnelId;
+        let personnelId: string | null = null;
 
         if (nextRole === "STAFF") {
           const requestedPersonnelId =
@@ -352,10 +355,6 @@ if (!userId) {
           }
 
           personnelId = requestedPersonnelId;
-        }
-
-        if (nextRole === "PASSENGER") {
-          personnelId = null;
         }
 
         const user = await tx.user.update({
@@ -397,16 +396,17 @@ if (!userId) {
       return res.status(403).json({
         error: {
           code: "SELF_ROLE_CHANGE_FORBIDDEN",
-          message: "You cannot remove your own administrator role.",
+          message: "You cannot change your own role.",
         },
       });
     }
 
-    if (result.kind === "LAST_ACTIVE_ADMIN") {
-      return res.status(409).json({
+    if (result.kind === "SYSTEM_ADMIN_ROLE_PROTECTED") {
+      return res.status(403).json({
         error: {
-          code: "LAST_ACTIVE_ADMIN",
-          message: "The last active administrator cannot be demoted.",
+          code: "SYSTEM_ADMIN_ROLE_PROTECTED",
+          message:
+            "SYSTEM_ADMIN accounts cannot be changed through user management.",
         },
       });
     }
@@ -459,18 +459,20 @@ if (!userId) {
 // Activate or deactivate an account.
 router.patch("/:id/status", requireTrustedOrigin, async (req, res, next) => {
   try {
-const userId = getSingleRouteParam(req.params.id);
+    const userId = getSingleRouteParam(req.params.id);
 
-if (!userId) {
-  return res.status(400).json({
-    error: {
-      code: "INVALID_USER_ID",
-      message: "A valid user ID is required.",
-    },
-  });
-}
+    if (!userId) {
+      return res.status(400).json({
+        error: {
+          code: "INVALID_USER_ID",
+          message: "A valid user ID is required.",
+        },
+      });
+    }
+
     const actorId = req.auth?.user.id;
     const body = isRecord(req.body) ? req.body : {};
+    const isActive = body.isActive;
 
     if (!actorId) {
       return res.status(401).json({
@@ -481,16 +483,14 @@ if (!userId) {
       });
     }
 
-const isActive = body.isActive;
-
-if (typeof isActive !== "boolean") {
-  return res.status(400).json({
-    error: {
-      code: "INVALID_STATUS",
-      message: "The isActive field must be a boolean.",
-    },
-  });
-}
+    if (typeof isActive !== "boolean") {
+      return res.status(400).json({
+        error: {
+          code: "INVALID_STATUS",
+          message: "The isActive field must be a boolean.",
+        },
+      });
+    }
 
     const result = await prisma.$transaction(
       async (tx) => {
@@ -511,21 +511,9 @@ if (typeof isActive !== "boolean") {
           return { kind: "SELF_DEACTIVATION" } as const;
         }
 
-        if (
-          target.role === "ADMIN" &&
-          target.isActive &&
-          isActive === false
-        ) {
-          const activeAdmins = await tx.user.count({
-            where: {
-              role: "ADMIN",
-              isActive: true,
-            },
-          });
-
-          if (activeAdmins <= 1) {
-            return { kind: "LAST_ACTIVE_ADMIN" } as const;
-          }
+        // Prevent changes to SYSTEM_ADMIN accounts through this endpoint.
+        if (target.role === "SYSTEM_ADMIN") {
+          return { kind: "SYSTEM_ADMIN_STATUS_PROTECTED" } as const;
         }
 
         const user = await tx.user.update({
@@ -571,11 +559,12 @@ if (typeof isActive !== "boolean") {
       });
     }
 
-    if (result.kind === "LAST_ACTIVE_ADMIN") {
-      return res.status(409).json({
+    if (result.kind === "SYSTEM_ADMIN_STATUS_PROTECTED") {
+      return res.status(403).json({
         error: {
-          code: "LAST_ACTIVE_ADMIN",
-          message: "The last active administrator cannot be deactivated.",
+          code: "SYSTEM_ADMIN_STATUS_PROTECTED",
+          message:
+            "SYSTEM_ADMIN accounts cannot be activated or deactivated through user management.",
         },
       });
     }

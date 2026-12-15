@@ -30,7 +30,7 @@ let testAirportId = "";
 const createdUserIds: string[] = [];
 
 async function createTestUser(
-  role: "ADMIN" | "STAFF" | "PASSENGER",
+  role: "SYSTEM_ADMIN" | "STAFF" | "PASSENGER",
 ): Promise<{ id: string; cookie: string }> {
   const user = await prisma.user.create({
     data: {
@@ -84,7 +84,7 @@ async function requestAircraft(
 }
 
 before(async () => {
-  const admin = await createTestUser("ADMIN");
+  const admin = await createTestUser("SYSTEM_ADMIN");
   adminCookie = admin.cookie;
 
   const staff = await createTestUser("STAFF");
@@ -314,7 +314,7 @@ test("Aircraft creation rejects missing fields", async () => {
 // Aircraft management
 // --------------------------------------------------
 
-test("ADMIN can create an aircraft", async () => {
+test("SYSTEM_ADMIN can create an aircraft", async () => {
   const response = await requestAircraft("/admin/aircraft", {
     method: "POST",
     cookie: adminCookie,
@@ -348,7 +348,7 @@ test("ADMIN can create an aircraft", async () => {
   createdAircraftId = result.aircraft.id;
 });
 
-test("ADMIN can list aircraft", async () => {
+test("SYSTEM_ADMIN can list aircraft", async () => {
   const response = await requestAircraft("/admin/aircraft", {
     cookie: adminCookie,
   });
@@ -476,7 +476,7 @@ test("Aircraft seat plan update requires a trusted origin", async () => {
   assert.equal(response.status, 403);
 });
 
-test("ADMIN can create an aircraft seat plan", async () => {
+test("SYSTEM_ADMIN can create an aircraft seat plan", async () => {
   const response = await requestAircraft(
     `/admin/aircraft/${createdAircraftId}/seats`,
     {
@@ -507,7 +507,7 @@ test("ADMIN can create an aircraft seat plan", async () => {
   );
 });
 
-test("ADMIN can retrieve an aircraft seat plan", async () => {
+test("SYSTEM_ADMIN can retrieve an aircraft seat plan", async () => {
   const response = await requestAircraft(
     `/admin/aircraft/${createdAircraftId}/seats`,
     {
