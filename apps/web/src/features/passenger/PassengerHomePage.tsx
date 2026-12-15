@@ -53,7 +53,21 @@ const [selectedFare, setSelectedFare] =
 const [selectedSeat, setSelectedSeat] =
   useState<PassengerFlightSeat | null>(null);
 
-  const [showBookings, setShowBookings] = useState(false);
+  const [showBookings, setShowBookings] = useState(
+  () => window.location.hash === "#my-tickets",
+);
+
+useEffect(() => {
+  const syncViewWithUrl = () => {
+    setShowBookings(window.location.hash === "#my-tickets");
+  };
+
+  window.addEventListener("hashchange", syncViewWithUrl);
+
+  return () => {
+    window.removeEventListener("hashchange", syncViewWithUrl);
+  };
+}, []);
 
   const [pageError, setPageError] = useState("");
   const [pageNotice, setPageNotice] = useState("");
@@ -164,7 +178,7 @@ const [selectedSeat, setSelectedSeat] =
               className="btn btn-outline-primary rounded-pill fw-semibold px-3 me-3"
               onClick={() => {
   setIsAccountMenuOpen(false);
-  setShowBookings(true);
+  window.location.hash = "my-tickets";
   setPageNotice("");
   setPageError("");
 }}
@@ -289,10 +303,12 @@ const [selectedSeat, setSelectedSeat] =
       </nav>
 
             {showBookings ? (
-        <PassengerBookingsView
-          language={language}
-          onBack={() => setShowBookings(false)}
-        />
+<PassengerBookingsView
+  language={language}
+  onBack={() => {
+    window.location.hash = "";
+  }}
+/>
       ) : (
         <>
 

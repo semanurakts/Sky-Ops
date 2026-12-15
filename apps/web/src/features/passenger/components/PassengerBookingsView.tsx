@@ -1,7 +1,10 @@
 
 import { useEffect, useState } from "react";
 
-import { getPassengerBookings } from "../passenger.api";
+import {
+  cancelPassengerBooking,
+  getPassengerBookings,
+} from "../passenger.api";
 
 import type {
   PassengerBookingRecord,
@@ -26,6 +29,17 @@ function PassengerBookingsView({
     useState<string | null>(null);
 
   const [pdfError, setPdfError] = useState("");
+
+    const [cancellingBookingId, setCancellingBookingId] =
+    useState<string | null>(null);
+
+  const [cancelError, setCancelError] = useState<{
+    bookingId: string;
+    message: string;
+  } | null>(null);
+
+  const [bookingToCancel, setBookingToCancel] =
+  useState<PassengerBookingRecord | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -112,6 +126,39 @@ function PassengerBookingsView({
     ).format(value);
   }
 
+async function handleCancelBooking(
+  booking: PassengerBookingRecord,
+): Promise<void> {
+  if (
+    (booking.status !== "PENDING" &&
+      booking.status !== "CONFIRMED") ||
+    cancellingBookingId !== null
+  ) {
+    return;
+  }
+
+  setCancellingBookingId(booking.id);
+  setCancelError(null);
+
+  try {
+    await cancelPassengerBooking(booking.id);
+
+    setBookingToCancel(null);
+    setReloadKey((current) => current + 1);
+  } catch (err) {
+    setCancelError({
+      bookingId: booking.id,
+      message:
+        err instanceof Error
+          ? err.message
+          : tr
+            ? "Rezervasyon iptal edilemedi."
+            : "Could not cancel the booking.",
+    });
+  } finally {
+    setCancellingBookingId(null);
+  }
+}
 
   async function handleDownloadPDF(
     booking: PassengerBookingRecord,
@@ -637,7 +684,7 @@ function PassengerBookingsView({
                     tr ? "tr-TR" : "en-US",
                   )}
                 </div>
-                                {booking.status === "CONFIRMED" && (
+                {booking.status === "CONFIRMED" && (
                   <div className="mt-4 pt-3 border-top">
                     {pdfError && (
                       <div className="alert alert-danger" role="alert">
@@ -665,11 +712,146 @@ function PassengerBookingsView({
                     </button>
                   </div>
                 )}
+
+                {(booking.status === "PENDING" ||
+                  booking.status === "CONFIRMED") && (
+                  <div className="mt-3 pt-3 border-top">
+                    {cancelError?.bookingId === booking.id && (
+                      <div className="alert alert-danger" role="alert">
+                        {cancelError.message}
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      className="btn btn-outline-danger"
+                      disabled={cancellingBookingId !== null}
+                      onClick={() => {
+  setCancelError(null);
+  setBookingToCancel(booking);
+}}
+                    >
+                      {cancellingBookingId === booking.id ? (
+                        <>
+                          <i className="fas fa-spinner fa-spin me-2" />
+                          {tr ? "İptal ediliyor..." : "Cancelling..."}
+                        </>
+                      ) : (
+                        <>
+                          <i className="fas fa-times-circle me-2" />
+                          {tr
+                            ? "Rezervasyonu İptal Et"
+                            : "Cancel Booking"}
+                        </>
+                      )}
+                    </button>
+
+                    {booking.status === "CONFIRMED" && (
+                      <p className="text-muted small mt-2 mb-0">
+                        {tr
+                          ? "İptal işleminde otomatik para iadesi yapılmaz."
+                          : "No automatic refund will be issued upon cancellation."}
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
             </article>
           ))}
         </div>
       )}
+
+      {bookingToCancel && (
+  <div
+    className="modal d-block"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="cancel-booking-modal-title"
+    tabIndex={-1}
+    style={{ backgroundColor: "rgba(0, 0, 0, 0.55)" }}
+    onClick={(event) => {
+      if (
+        event.target === event.currentTarget &&
+        cancellingBookingId === null
+      ) {
+        setBookingToCancel(null);
+      }
+    }}
+  >
+    <div className="modal-dialog modal-dialog-centered">
+      <div className="modal-content shadow">
+        <div className="modal-header">
+          <h5
+            className="modal-title"
+            id="cancel-booking-modal-title"
+          >
+            {tr ? "Rezervasyon iptali" : "Cancel Booking"}
+          </h5>
+
+          <button
+            type="button"
+            className="btn-close"
+            aria-label="Close"
+            disabled={cancellingBookingId !== null}
+            onClick={() => setBookingToCancel(null)}
+          />
+        </div>
+
+        <div className="modal-body">
+          <p>
+            {tr
+              ? `${bookingToCancel.bookingReference} numaralı rezervasyonu iptal etmek istediğinizden emin misiniz?`
+              : `Are you sure you want to cancel booking ${bookingToCancel.bookingReference}?`}
+          </p>
+
+          <div className="alert alert-warning mb-0">
+            {tr
+              ? "Rezervasyon iptal edilecek ve koltuklar serbest bırakılacaktır. Otomatik para iadesi yapılmaz."
+              : "The booking will be cancelled and its seats released. No automatic refund will be issued."}
+          </div>
+
+          {cancelError?.bookingId === bookingToCancel.id && (
+            <div className="alert alert-danger mt-3 mb-0" role="alert">
+              {cancelError.message}
+            </div>
+          )}
+        </div>
+
+        <div className="modal-footer">
+          <button
+            type="button"
+            className="btn btn-outline-secondary"
+            disabled={cancellingBookingId !== null}
+            onClick={() => setBookingToCancel(null)}
+          >
+            {tr ? "Vazgeç" : "Go Back"}
+          </button>
+
+          <button
+            type="button"
+            className="btn btn-danger"
+            disabled={cancellingBookingId !== null}
+            onClick={() =>
+              void handleCancelBooking(bookingToCancel)
+            }
+          >
+            {cancellingBookingId === bookingToCancel.id ? (
+              <>
+                <i className="fas fa-spinner fa-spin me-2" />
+                {tr ? "İptal ediliyor..." : "Cancelling..."}
+              </>
+            ) : (
+              <>
+                <i className="fas fa-times-circle me-2" />
+                {tr ? "Evet, iptal et" : "Yes, cancel booking"}
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+)}
     </section>
   );
 }
