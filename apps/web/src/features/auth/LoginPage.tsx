@@ -319,20 +319,29 @@ async function handleStaffLogin(event: SubmitEvent<HTMLFormElement>) {
   try {
     const user = await login(staffEmail.trim(), staffPassword);
 
-    if (user.role !== "ADMIN" && user.role !== "STAFF") {
-      await logout();
+if (
+  user.role !== "SYSTEM_ADMIN" &&
+  user.role !== "OPERATIONS_ADMIN" &&
+  user.role !== "STAFF"
+) {
+  await logout();
 
-      showNotification(
-        language === "tr"
-          ? "Bu hesap personel Dashboard erişimine sahip değil."
-          : "This account does not have staff dashboard access.",
-        "error",
-      );
+  showNotification(
+    language === "tr"
+      ? "Bu hesap personel Dashboard erişimine sahip değil."
+      : "This account does not have staff dashboard access.",
+    "error",
+  );
 
-      return;
-    }
+  return;
+}
 
-    window.location.assign("/dashboard");
+if (user.role === "SYSTEM_ADMIN") {
+  window.location.assign("/system-admin");
+} else {
+  window.location.assign("/dashboard");
+}
+
   } catch (error) {
     showNotification(
       error instanceof Error

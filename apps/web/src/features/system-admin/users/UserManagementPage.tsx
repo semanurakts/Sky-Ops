@@ -3,7 +3,11 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "../../auth/useAuth";
 import "./UserManagementPage.css";
 
-type UserRole = "ADMIN" | "STAFF" | "PASSENGER";
+type UserRole =
+  | "SYSTEM_ADMIN"
+  | "OPERATIONS_ADMIN"
+  | "STAFF"
+  | "PASSENGER";
 
 interface AdminUser {
   id: string;
@@ -149,10 +153,13 @@ function UserManagementPage({ language }: UserManagementPageProps) {
       : "Select a personnel record for this role.",
     self: tr ? "Siz" : "You",
     roles: {
-      ADMIN: "ADMIN",
-      STAFF: "STAFF",
-      PASSENGER: tr ? "Yolcu" : "Passenger",
-    },
+  SYSTEM_ADMIN: "SYSTEM_ADMIN",
+  OPERATIONS_ADMIN: tr
+    ? "Operasyon Yöneticisi"
+    : "Operations Admin",
+  STAFF: "STAFF",
+  PASSENGER: tr ? "Yolcu" : "Passenger",
+},
   };
 
   // Fetch data without updating React state.
@@ -555,8 +562,9 @@ function UserManagementPage({ language }: UserManagementPageProps) {
                     account.personnelId ??
                     "";
 
-                  const isSelf = currentUser?.id === account.id;
-                  const isBusy = busyUserId === account.id;
+const isSelf = currentUser?.id === account.id;
+const isBusy = busyUserId === account.id;
+const isProtectedSystemAdmin = account.role === "SYSTEM_ADMIN";
 
                   return (
                     <tr key={account.id}>
@@ -580,8 +588,7 @@ function UserManagementPage({ language }: UserManagementPageProps) {
                         <select
                           className="user-management-role-select"
                           value={selectedRole}
-                          disabled={isBusy || isSelf}
-                          onChange={(event) =>
+disabled={isBusy || isSelf || isProtectedSystemAdmin}                          onChange={(event) =>
                             setRoleDrafts((current) => ({
                               ...current,
                               [account.id]: event.target.value as UserRole,
@@ -589,11 +596,21 @@ function UserManagementPage({ language }: UserManagementPageProps) {
                           }
                           aria-label={`${text.role}: ${account.email}`}
                         >
-                          <option value="ADMIN">{text.roles.ADMIN}</option>
-                          <option value="STAFF">{text.roles.STAFF}</option>
-                          <option value="PASSENGER">
-                            {text.roles.PASSENGER}
-                          </option>
+                          <option value="SYSTEM_ADMIN" disabled>
+  {text.roles.SYSTEM_ADMIN}
+</option>
+
+<option value="OPERATIONS_ADMIN">
+  {text.roles.OPERATIONS_ADMIN}
+</option>
+
+<option value="STAFF">
+  {text.roles.STAFF}
+</option>
+
+<option value="PASSENGER">
+  {text.roles.PASSENGER}
+</option>
                         </select>
 
                         {selectedRole === "STAFF" &&
@@ -650,11 +667,13 @@ function UserManagementPage({ language }: UserManagementPageProps) {
                             type="button"
                             className="user-management-save-button"
                             disabled={
-                              isBusy ||
-                              (selectedRole === account.role &&
-                                (selectedRole !== "STAFF" ||
-                                  selectedPersonnel === account.personnelId))
-                            }
+  isBusy ||
+  isSelf ||
+  isProtectedSystemAdmin ||
+  (selectedRole === account.role &&
+    (selectedRole !== "STAFF" ||
+      selectedPersonnel === account.personnelId))
+}
                             onClick={() => void handleRoleUpdate(account)}
                           >
                             {text.save}
@@ -665,7 +684,11 @@ function UserManagementPage({ language }: UserManagementPageProps) {
                             className={`user-management-status-button ${
                               account.isActive ? "deactivate" : "activate"
                             }`}
-                            disabled={isBusy || (isSelf && account.isActive)}
+disabled={
+  isBusy ||
+  isProtectedSystemAdmin ||
+  (isSelf && account.isActive)
+}
                             onClick={() => void handleStatusToggle(account)}
                           >
                             {account.isActive

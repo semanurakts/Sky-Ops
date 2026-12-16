@@ -137,7 +137,7 @@ erDiagram
 
 ## Enumerations and implementation details
 
-- `UserRole`: `ADMIN`, `STAFF`, `PASSENGER`.
+- `UserRole`: `SYSTEM_ADMIN`, `OPERATIONS_ADMIN`, `STAFF`, `PASSENGER`.
 - `FlightCrewAssignment` uses a composite primary key rather than a separate ID.
 - Nullable foreign keys are marked as optional in the diagram.
 - `createdAt`, `updatedAt`, and session timestamps are managed by the application/Prisma schema as defined in the model.

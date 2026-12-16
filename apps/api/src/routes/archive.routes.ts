@@ -26,7 +26,7 @@ function getArchiveCutoffDate(): Date {
 }
 
 // GET /archive
-// ADMIN-only, read-only archive listing.
+// Read-only archive listing; access is restricted to SYSTEM_ADMIN and OPERATIONS_ADMIN in app.ts.
 router.get("/", async (req, res, next) => {
   try {
     const pageValue =

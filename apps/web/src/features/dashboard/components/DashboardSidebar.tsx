@@ -6,13 +6,12 @@ export type DashboardNavItem =
   | "flights"
   | "personnel"
   | "reports"
-  | "archive"
-  | "users";
+  | "archive";
 
 interface DashboardSidebarProps {
   language: DashboardLanguage;
   activeItem: DashboardNavItem;
-  canManageUsers: boolean;
+  canManageOperations: boolean;
   onNavigate: (item: DashboardNavItem) => void;
   onLogout: () => void;
 }
@@ -26,7 +25,6 @@ const translations = {
     reports: "Raporlar",
     archive: "Uçuş Arşivi",
     logout: "Çıkış Yap",
-    users: "Kullanıcı Yönetimi",
   },
   en: {
     subtitle: "FLIGHT OPERATIONS SYSTEM",
@@ -36,7 +34,6 @@ const translations = {
     reports: "Reports",
     archive: "Flight Archive",
     logout: "Log Out",
-    users: "User Management",
   },
 };
 
@@ -49,13 +46,12 @@ const navigation: {
   { id: "personnel", icon: "fa-solid fa-users" },
   { id: "reports", icon: "fa-solid fa-chart-pie" },
   { id: "archive", icon: "fa-solid fa-box-archive" },
-  { id: "users", icon: "fa-solid fa-user-gear" },
 ];
 
 function DashboardSidebar({
   language,
   activeItem,
-  canManageUsers,
+  canManageOperations,
   onNavigate,
   onLogout,
 }: DashboardSidebarProps) {
@@ -79,31 +75,29 @@ function DashboardSidebar({
       <nav aria-label="Main navigation">
         <ul className="dashboard-nav-links">
           {navigation
-.filter(
-  (item) =>
-    (item.id !== "users" &&
-      item.id !== "personnel" &&
-      item.id !== "reports" &&
-      item.id !== "archive") ||
-    canManageUsers
-)
-  .map((item) => (
-            <li key={item.id}>
-              <button
-                type="button"
-                className={`dashboard-nav-link ${
-                  activeItem === item.id ? "active" : ""
-                }`}
-                onClick={() => onNavigate(item.id)}
-                aria-current={
-                  activeItem === item.id ? "page" : undefined
-                }
-              >
-                <i className={item.icon} />
-                <span>{t[item.id]}</span>
-              </button>
-            </li>
-          ))}
+            .filter(
+              (item) =>
+                canManageOperations ||
+                item.id === "overview" ||
+                item.id === "flights",
+            )
+            .map((item) => (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  className={`dashboard-nav-link ${
+                    activeItem === item.id ? "active" : ""
+                  }`}
+                  onClick={() => onNavigate(item.id)}
+                  aria-current={
+                    activeItem === item.id ? "page" : undefined
+                  }
+                >
+                  <i className={item.icon} />
+                  <span>{t[item.id]}</span>
+                </button>
+              </li>
+            ))}
         </ul>
       </nav>
 
