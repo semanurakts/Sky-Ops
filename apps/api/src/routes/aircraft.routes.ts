@@ -195,7 +195,7 @@ function parseSeatPlan(value: unknown): AircraftSeatInput[] {
 }
 
 // GET /admin/aircraft
-// List aircraft. ADMIN access is enforced in app.ts.
+// List aircraft. SYSTEM_ADMIN and OPERATIONS_ADMIN access is enforced in app.ts.
 router.get("/", async (_req, res, next) => {
   try {
     const aircraft = await prisma.aircraft.findMany({
@@ -235,7 +235,7 @@ currentAirport: {
 });
 
 // POST /admin/aircraft
-// Create an aircraft. ADMIN access is enforced in app.ts.
+// Create an aircraft. SYSTEM_ADMIN and OPERATIONS_ADMIN access is enforced in app.ts.
 router.post("/", requireTrustedOrigin, async (req, res, next) => {
   try {
     if (!isRecord(req.body)) {

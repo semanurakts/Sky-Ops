@@ -1,4 +1,8 @@
-export type AuthRole = "ADMIN" | "STAFF" | "PASSENGER";
+export type AuthRole =
+  | "SYSTEM_ADMIN"
+  | "OPERATIONS_ADMIN"
+  | "STAFF"
+  | "PASSENGER";
 
 export interface AuthUser {
   id: string;

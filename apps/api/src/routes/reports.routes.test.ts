@@ -22,7 +22,7 @@ let staffCookie = "";
 let passengerCookie = "";
 
 async function createTestUser(
-  role: "ADMIN" | "STAFF" | "PASSENGER",
+  role: "SYSTEM_ADMIN" | "STAFF" | "PASSENGER",
 ): Promise<string> {
   const user = await prisma.user.create({
     data: {
@@ -52,7 +52,7 @@ async function requestReports(
 }
 
 before(async () => {
-  adminCookie = await createTestUser("ADMIN");
+  adminCookie = await createTestUser("SYSTEM_ADMIN");
   staffCookie = await createTestUser("STAFF");
   passengerCookie = await createTestUser("PASSENGER");
 
@@ -110,7 +110,7 @@ test("PASSENGER cannot access reports", async () => {
   assert.equal(response.status, 403);
 });
 
-test("ADMIN can access operational report summary", async () => {
+test("SYSTEM_ADMIN can access operational report summary", async () => {
   const response = await requestReports(adminCookie);
 
   assert.equal(response.status, 200);

@@ -226,7 +226,7 @@ test("POST /auth/register creates a passenger account and secure session", async
       displayName: "  SkyOps Passenger  ",
       email: registrationEmail,
       password: registrationPassword,
-      role: "ADMIN",
+      role: "SYSTEM_ADMIN",
     }),
   });
 

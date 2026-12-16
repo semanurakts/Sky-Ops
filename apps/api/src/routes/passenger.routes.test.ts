@@ -17,7 +17,7 @@ const createdAircraftIds: string[] = [];
 const createdBookingIds: string[] = [];
 const testUserIds: Partial<Record<TestRole, string>> = {};
 
-type TestRole = "ADMIN" | "STAFF" | "PASSENGER";
+type TestRole = "SYSTEM_ADMIN" | "STAFF" | "PASSENGER";
 
 const cookies: Partial<Record<TestRole, string>> = {};
 const trustedOrigin = "http://localhost:5173";
@@ -432,7 +432,7 @@ before(async () => {
     false,
   );
 
-  await createTestUser("ADMIN");
+  await createTestUser("SYSTEM_ADMIN");
   await createTestUser("STAFF");
   await createTestUser("PASSENGER");
 
@@ -545,10 +545,10 @@ test("Unauthenticated users cannot access passenger bookings", async () => {
   assert.equal(response.status, 401);
 });
 
-test("ADMIN and STAFF cannot access passenger bookings", async () => {
+test("SYSTEM_ADMIN and STAFF cannot access passenger bookings", async () => {
   const adminResponse = await request(
     "/passenger/bookings",
-    "ADMIN",
+    "SYSTEM_ADMIN",
   );
 
   const staffResponse = await request(
@@ -643,8 +643,8 @@ test("Unauthenticated users cannot access passenger options", async () => {
   assert.equal(response.status, 401);
 });
 
-test("ADMIN cannot access passenger routes", async () => {
-  const response = await request("/passenger/options", "ADMIN");
+test("SYSTEM_ADMIN cannot access passenger routes", async () => {
+  const response = await request("/passenger/options", "SYSTEM_ADMIN");
 
   assert.equal(response.status, 403);
 });

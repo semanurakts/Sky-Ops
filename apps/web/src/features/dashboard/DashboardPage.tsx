@@ -1,7 +1,6 @@
 import { useAuth } from "../auth/useAuth";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import "./DashboardPage.css";
-import UserManagementPage from "./users/UserManagementPage";
 import PersonnelPlanningPage from "../personnel/PersonnelPlanningPage";
 import FlightArchivePage from "../archive/FlightArchivePage";
 
@@ -84,23 +83,24 @@ const emptyPagination: PaginationInfo = {
 function DashboardPage() {
   const { logout, user } = useAuth();
 
-  const canManageUsers = user?.role === "ADMIN";
+const canManageOperations =
+  user?.role === "SYSTEM_ADMIN" ||
+  user?.role === "OPERATIONS_ADMIN";
 
-  const [language, setLanguage] = useState<DashboardLanguage>(() => {
-    return localStorage.getItem("skyOpsAdminLang") === "en"
-      ? "en"
-      : "tr";
-  });
+const [language, setLanguage] = useState<DashboardLanguage>(() => {
+  return localStorage.getItem("skyOpsAdminLang") === "en"
+    ? "en"
+    : "tr";
+});
 
 const [activeItem, setActiveItem] = useState<DashboardNavItem>(() => {
   const savedItem = window.sessionStorage.getItem(
     "skyOpsDashboardActiveItem",
   );
 
-  const allowedItems: DashboardNavItem[] =
-    user?.role === "ADMIN"
-      ? ["overview", "flights", "personnel", "reports", "archive", "users"]
-      : ["overview", "flights"];
+  const allowedItems: DashboardNavItem[] = canManageOperations
+    ? ["overview", "flights", "personnel", "reports", "archive"]
+    : ["overview", "flights"];
 
   return allowedItems.includes(savedItem as DashboardNavItem)
     ? (savedItem as DashboardNavItem)
@@ -323,68 +323,53 @@ useEffect(() => {
     setPage(1);
   };
 
-  // Sidebar navigation.
-  const handleNavigate = (item: DashboardNavItem) => {
-    setNavigationNotice("");
+// Sidebar navigation.
+const handleNavigate = (item: DashboardNavItem) => {
+  setNavigationNotice("");
 
-    if (item === "overview") {
-      setActiveItem("overview");
-      setShowArchived(false);
-      setPage(1);
+  if (item === "overview") {
+    setActiveItem("overview");
+    setShowArchived(false);
+    setPage(1);
 
-      window.scrollTo({
-        top: 0,
-        behavior: "smooth",
-      });
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
 
-      return;
-    }
+    return;
+  }
 
-    if (item === "flights") {
-      setActiveItem("flights");
-      setShowArchived(false);
-      setPage(1);
-      return;
-    }
+  if (item === "flights") {
+    setActiveItem("flights");
+    setShowArchived(false);
+    setPage(1);
+    return;
+  }
 
-    if (item === "personnel") {
-  if (!canManageUsers) return;
+  if (item === "personnel") {
+    if (!canManageOperations) return;
 
-  setActiveItem("personnel");
-  return;
-}
+    setActiveItem("personnel");
+    return;
+  }
 
-if (item === "reports") {
-  if (!canManageUsers) return;
-  setActiveItem("reports");
-  return;
-}
+  if (item === "reports") {
+    if (!canManageOperations) return;
 
-    if (item === "archive") {
-  if (!canManageUsers) return;
+    setActiveItem("reports");
+    return;
+  }
 
-  setActiveItem("archive");
-  setShowArchived(false);
-  setPage(1);
+  if (item === "archive") {
+    if (!canManageOperations) return;
 
-  return;
-}
-
-    if (item === "users") {
-      if (!canManageUsers) return;
-
-      setActiveItem("users");
-      return;
-    }
-
-    setActiveItem(item);
-
-    setNavigationNotice(
-      language === "tr"
-        ? "Bu modül henüz yeni mimariye taşınmadı."
-        : "This module has not been migrated to the new architecture yet.",
-    );
-  };
+    setActiveItem("archive");
+    setShowArchived(false);
+    setPage(1);
+    return;
+  }
+};
 
   // Open logout confirmation modal.
   const handleLogout = () => {
@@ -425,13 +410,13 @@ const handleLogoutConfirm = async () => {
 
   return (
     <div className="dashboard-shell">
-      <DashboardSidebar
-        language={language}
-        activeItem={activeItem}
-        canManageUsers={canManageUsers}
-        onNavigate={handleNavigate}
-        onLogout={handleLogout}
-      />
+<DashboardSidebar
+  language={language}
+  activeItem={activeItem}
+  canManageOperations={canManageOperations}
+  onNavigate={handleNavigate}
+  onLogout={handleLogout}
+/>
 
       <main className="dashboard-main-content">
         <DashboardTopbar
@@ -441,9 +426,7 @@ const handleLogoutConfirm = async () => {
           onLogout={handleLogout}
         />
 
-{activeItem === "users" ? (
-  <UserManagementPage language={language} />
-) : activeItem === "flights" ? (
+{activeItem === "flights" ? (
   <Suspense
     fallback={
       <div role="status">

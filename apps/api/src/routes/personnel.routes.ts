@@ -86,7 +86,7 @@ async function genderExists(id: string): Promise<boolean> {
 }
 
 // GET /personnel
-// ADMIN only. List personnel with their current airport and gender.
+// SYSTEM_ADMIN and OPERATIONS_ADMIN only. List personnel with their current airport and gender.
 router.get("/", async (_req, res, next) => {
   try {
     const personnel = await prisma.personnel.findMany({

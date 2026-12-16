@@ -2,8 +2,7 @@
 export interface AuthenticatedUser {
   id: string;
   email: string;
-  role: "ADMIN" | "STAFF" | "PASSENGER";
-  isActive: boolean;
+  role: "SYSTEM_ADMIN" | "OPERATIONS_ADMIN" | "STAFF" | "PASSENGER";  isActive: boolean;
   personnelId: string | null;
 }
 

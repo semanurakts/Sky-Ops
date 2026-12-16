@@ -20,34 +20,39 @@ const openApiDocument = {
   description:
     "Passenger portal endpoints. Requires an authenticated PASSENGER session.",
 },
-    {
-      name: "Admin",
-      description: "Administrative user and personnel account management",
-    },
+{
+  name: "Admin",
+  description: "Administrative user and personnel account management",
+},
+{
+  name: "Aircraft",
+  description:
+    "Aircraft fleet and seat-plan management. Requires SYSTEM_ADMIN or OPERATIONS_ADMIN access.",
+},
     {
       name: "Dashboard",
       description:
-        "Operations dashboard data. Requires an authenticated ADMIN or STAFF session.",
+        "Operations dashboard data. Requires an authenticated SYSTEM_ADMIN, OPERATIONS_ADMIN or STAFF session.",
     },
     {
       name: "Flights",
       description:
-        "Flight schedule management. Requires an authenticated ADMIN or STAFF session.",
+        "Flight schedule management. Requires an authenticated SYSTEM_ADMIN, OPERATIONS_ADMIN or STAFF session.",
     },
     {
   name: "Personnel",
   description:
-    "Personnel planning and management. Requires an authenticated ADMIN session.",
+    "Personnel planning and management. Requires an authenticated SYSTEM_ADMIN or OPERATIONS_ADMIN session.",
 },
     {
       name: "Reports",
       description:
-        "Operational reports. Requires an authenticated ADMIN session.",
+        "Operational reports. Requires an authenticated SYSTEM_ADMIN or OPERATIONS_ADMIN session.",
     },
     {
   name: "Archive",
   description:
-    "Read-only archived flight records. Requires an authenticated ADMIN session.",
+    "Read-only archived flight records. Requires an authenticated SYSTEM_ADMIN or OPERATIONS_ADMIN session.",
 },
   ],
   components: {
@@ -77,7 +82,7 @@ const openApiDocument = {
       },
       UserRole: {
         type: "string",
-        enum: ["ADMIN", "STAFF", "PASSENGER"],
+        enum: ["SYSTEM_ADMIN", "OPERATIONS_ADMIN", "STAFF", "PASSENGER"],
       },
             LoginUser: {
         type: "object",
@@ -424,7 +429,7 @@ const openApiDocument = {
         properties: {
           role: {
             type: "string",
-            enum: ["ADMIN", "STAFF", "PASSENGER"],
+            enum: ["OPERATIONS_ADMIN", "STAFF", "PASSENGER"],
           },
           personnelId: { type: "string" },
         },
@@ -436,6 +441,377 @@ const openApiDocument = {
           isActive: { type: "boolean" },
         },
         required: ["isActive"],
+      },
+            CabinClass:
+        {
+          type: "string",
+          enum: ["ECONOMY", "BUSINESS", "FIRST"],
+        },
+
+      AircraftAirportSummary: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          code: { type: "string" },
+          name: { type: "string" },
+        },
+        required: ["id", "code", "name"],
+      },
+
+      AircraftSeat: {
+        type: "object",
+        properties: {
+          id: { type: "string", format: "uuid" },
+          seatNumber: { type: "string" },
+          rowNumber: { type: "integer", minimum: 1, maximum: 999 },
+          columnLetter: {
+            type: "string",
+            pattern: "^[A-Z]{1,2}$",
+          },
+          cabinClass: {
+            $ref: "#/components/schemas/CabinClass",
+          },
+          isExitRow: { type: "boolean" },
+          isExtraLegroom: { type: "boolean" },
+        },
+        required: [
+          "id",
+          "seatNumber",
+          "rowNumber",
+          "columnLetter",
+          "cabinClass",
+          "isExitRow",
+          "isExtraLegroom",
+        ],
+      },
+
+      AircraftSeatInput: {
+        type: "object",
+        properties: {
+          seatNumber: {
+            type: "string",
+            description: "Seat number matching rowNumber and columnLetter, e.g. 12A.",
+          },
+          rowNumber: {
+            type: "integer",
+            minimum: 1,
+            maximum: 999,
+          },
+          columnLetter: {
+            type: "string",
+            pattern: "^[A-Za-z]{1,2}$",
+          },
+          cabinClass: {
+            $ref: "#/components/schemas/CabinClass",
+          },
+          isExitRow: {
+            type: "boolean",
+            default: false,
+          },
+          isExtraLegroom: {
+            type: "boolean",
+            default: false,
+          },
+        },
+        required: [
+          "seatNumber",
+          "rowNumber",
+          "columnLetter",
+          "cabinClass",
+        ],
+      },
+
+      AircraftRecord: {
+        type: "object",
+        properties: {
+          id: { type: "string", format: "uuid" },
+          registration: { type: "string" },
+          manufacturer: { type: "string" },
+          model: { type: "string" },
+          isActive: { type: "boolean" },
+          createdAt: { type: "string", format: "date-time" },
+          updatedAt: { type: "string", format: "date-time" },
+          currentAirport: {
+            allOf: [
+              { $ref: "#/components/schemas/AircraftAirportSummary" },
+            ],
+            nullable: true,
+          },
+        },
+        required: [
+          "id",
+          "registration",
+          "manufacturer",
+          "model",
+          "isActive",
+          "createdAt",
+          "updatedAt",
+          "currentAirport",
+        ],
+      },
+
+      AircraftListItem: {
+        allOf: [
+          { $ref: "#/components/schemas/AircraftRecord" },
+          {
+            type: "object",
+            properties: {
+              _count: {
+                type: "object",
+                properties: {
+                  seats: { type: "integer" },
+                  flightAssignments: { type: "integer" },
+                },
+                required: ["seats", "flightAssignments"],
+              },
+            },
+            required: ["_count"],
+          },
+        ],
+      },
+
+      AircraftListResponse: {
+        type: "object",
+        properties: {
+          aircraft: {
+            type: "array",
+            items: {
+              $ref: "#/components/schemas/AircraftListItem",
+            },
+          },
+        },
+        required: ["aircraft"],
+      },
+
+      CreateAircraftRequest: {
+        type: "object",
+        properties: {
+          registration: {
+            type: "string",
+            maxLength: 20,
+          },
+          manufacturer: {
+            type: "string",
+            maxLength: 80,
+          },
+          model: {
+            type: "string",
+            maxLength: 80,
+          },
+          currentAirportId: {
+            type: "string",
+            maxLength: 20,
+          },
+        },
+        required: [
+          "registration",
+          "manufacturer",
+          "model",
+          "currentAirportId",
+        ],
+      },
+
+      AircraftMutationResponse: {
+        type: "object",
+        properties: {
+          aircraft: {
+            $ref: "#/components/schemas/AircraftRecord",
+          },
+        },
+        required: ["aircraft"],
+      },
+
+      AircraftSeatPlanRequest: {
+        type: "object",
+        properties: {
+          seats: {
+            type: "array",
+            minItems: 1,
+            maxItems: 1000,
+            items: {
+              $ref: "#/components/schemas/AircraftSeatInput",
+            },
+          },
+        },
+        required: ["seats"],
+      },
+
+      AircraftSeatPlanRecord: {
+        type: "object",
+        properties: {
+          id: { type: "string", format: "uuid" },
+          registration: { type: "string" },
+          manufacturer: { type: "string" },
+          model: { type: "string" },
+          seats: {
+            type: "array",
+            items: {
+              $ref: "#/components/schemas/AircraftSeat",
+            },
+          },
+        },
+        required: [
+          "id",
+          "registration",
+          "manufacturer",
+          "model",
+          "seats",
+        ],
+      },
+
+      AircraftSeatPlanResponse: {
+        type: "object",
+        properties: {
+          aircraft: {
+            $ref: "#/components/schemas/AircraftSeatPlanRecord",
+          },
+        },
+        required: ["aircraft"],
+      },
+
+      AircraftAssignmentRequest: {
+        type: "object",
+        properties: {
+          aircraftId: {
+            type: "string",
+            format: "uuid",
+          },
+        },
+        required: ["aircraftId"],
+      },
+
+      AircraftAssignmentResponse: {
+        type: "object",
+        properties: {
+          assignment: {
+            type: "object",
+            properties: {
+              flightId: { type: "string", maxLength: 20 },
+              aircraftId: { type: "string", format: "uuid" },
+              registration: { type: "string" },
+              seatCount: { type: "integer", minimum: 0 },
+            },
+            required: [
+              "flightId",
+              "aircraftId",
+              "registration",
+              "seatCount",
+            ],
+          },
+        },
+        required: ["assignment"],
+      },
+
+      FlightFareAmount: {
+        oneOf: [
+          {
+            type: "number",
+            minimum: 0,
+            maximum: 99999999.99,
+            multipleOf: 0.01,
+          },
+          {
+            type: "string",
+            pattern: "^(?:0|[1-9]\\d{0,7})(?:\\.\\d{1,2})?$",
+          },
+        ],
+        description:
+          "Non-negative amount with at most two decimal places.",
+      },
+
+      FlightFareInput: {
+        type: "object",
+        properties: {
+          cabinClass: {
+            $ref: "#/components/schemas/CabinClass",
+          },
+          adultPrice: {
+            $ref: "#/components/schemas/FlightFareAmount",
+          },
+          childPrice: {
+            $ref: "#/components/schemas/FlightFareAmount",
+          },
+          infantPrice: {
+            $ref: "#/components/schemas/FlightFareAmount",
+          },
+        },
+        required: [
+          "cabinClass",
+          "adultPrice",
+          "childPrice",
+          "infantPrice",
+        ],
+      },
+
+      UpdateFlightFaresRequest: {
+        type: "object",
+        properties: {
+          currency: {
+            type: "string",
+            pattern: "^[A-Za-z]{3}$",
+            default: "TRY",
+            description: "Three-letter currency code. Defaults to TRY.",
+          },
+          fares: {
+            type: "array",
+            minItems: 1,
+            maxItems: 3,
+            description:
+              "Each cabin class must appear only once.",
+            items: {
+              $ref: "#/components/schemas/FlightFareInput",
+            },
+          },
+        },
+        required: ["fares"],
+      },
+
+      FlightFareRecord: {
+        type: "object",
+        properties: {
+          id: { type: "string", format: "uuid" },
+          cabinClass: {
+            $ref: "#/components/schemas/CabinClass",
+          },
+          adultPrice: {
+            type: "string",
+            example: "1500.00",
+          },
+          childPrice: {
+            type: "string",
+            example: "1100.00",
+          },
+          infantPrice: {
+            type: "string",
+            example: "300.00",
+          },
+          currency: {
+            type: "string",
+            example: "TRY",
+          },
+        },
+        required: [
+          "id",
+          "cabinClass",
+          "adultPrice",
+          "childPrice",
+          "infantPrice",
+          "currency",
+        ],
+      },
+
+      FlightFaresResponse: {
+        type: "object",
+        properties: {
+          flightId: { type: "string", maxLength: 20 },
+          fares: {
+            type: "array",
+            items: {
+              $ref: "#/components/schemas/FlightFareRecord",
+            },
+          },
+        },
+        required: ["flightId", "fares"],
       },
       CrewResponse: {
         type: "object",
@@ -2097,7 +2473,7 @@ flightPerformance: {
       get: {
         tags: ["Personnel"],
         summary: "List all personnel",
-        description: "ADMIN access required. Returns personnel records with gender and current airport information.",
+        description: "SYSTEM_ADMIN or OPERATIONS_ADMIN access required. Returns personnel records with gender and current airport information.",
         security: [{ sessionCookie: [] }],
         responses: {
           "200": {
@@ -2111,13 +2487,13 @@ flightPerformance: {
             },
           },
           "401": { description: "Authentication required" },
-          "403": { description: "ADMIN role required" },
+          "403": { description: "SYSTEM_ADMIN or OPERATIONS_ADMIN role required" },
         },
       },
       post: {
         tags: ["Personnel"],
         summary: "Create personnel",
-        description: "Creates a personnel record. Requires ADMIN access and a trusted Origin header.",
+        description: "Creates a personnel record. Requires SYSTEM_ADMIN or OPERATIONS_ADMIN access and a trusted Origin header.",
         security: [{ sessionCookie: [] }],
         requestBody: {
           required: true,
@@ -2142,14 +2518,14 @@ flightPerformance: {
           },
           "400": { description: "Invalid name, role or gender" },
           "401": { description: "Authentication required" },
-          "403": { description: "ADMIN role or trusted Origin required" },
+          "403": { description: "SYSTEM_ADMIN or OPERATIONS_ADMIN role or trusted Origin required" },
           "409": { description: "Duplicate personnel record" },
         },
       },
       delete: {
         tags: ["Personnel"],
         summary: "Delete all eligible personnel",
-        description: "Deletes only personnel without flight assignments or linked user accounts. Returns the number deleted and skipped. Requires ADMIN access and a trusted Origin header.",
+        description: "Deletes only personnel without flight assignments or linked user accounts. Returns the number deleted and skipped. Requires SYSTEM_ADMIN or OPERATIONS_ADMIN access and a trusted Origin header.",
         security: [{ sessionCookie: [] }],
         responses: {
           "200": {
@@ -2163,7 +2539,7 @@ flightPerformance: {
             },
           },
           "401": { description: "Authentication required" },
-          "403": { description: "ADMIN role or trusted Origin required" },
+          "403": { description: "SYSTEM_ADMIN or OPERATIONS_ADMIN role or trusted Origin required" },
         },
       },
     },
@@ -2193,7 +2569,7 @@ flightPerformance: {
           },
           "400": { description: "Invalid personnel ID" },
           "401": { description: "Authentication required" },
-          "403": { description: "ADMIN role required" },
+          "403": { description: "SYSTEM_ADMIN or OPERATIONS_ADMIN role required" },
           "404": { description: "Personnel not found" },
         },
       },
@@ -2233,7 +2609,7 @@ flightPerformance: {
           },
           "400": { description: "Invalid input or empty update" },
           "401": { description: "Authentication required" },
-          "403": { description: "ADMIN role or trusted Origin required" },
+          "403": { description: "SYSTEM_ADMIN or OPERATIONS_ADMIN role or trusted Origin required" },
           "404": { description: "Personnel not found" },
           "409": { description: "Personnel role cannot be changed while assigned to flights" },
         },
@@ -2255,7 +2631,7 @@ flightPerformance: {
           "204": { description: "Personnel deleted" },
           "400": { description: "Invalid personnel ID" },
           "401": { description: "Authentication required" },
-          "403": { description: "ADMIN role or trusted Origin required" },
+          "403": { description: "SYSTEM_ADMIN or OPERATIONS_ADMIN role or trusted Origin required" },
           "404": { description: "Personnel not found" },
           "409": { description: "Personnel is assigned to flights or linked to a user account" },
         },
@@ -2288,7 +2664,7 @@ flightPerformance: {
           },
           "400": { description: "Invalid personnel ID" },
           "401": { description: "Authentication required" },
-          "403": { description: "ADMIN role required" },
+          "403": { description: "SYSTEM_ADMIN or OPERATIONS_ADMIN role required" },
           "404": { description: "Personnel not found" },
         },
       },
@@ -2298,7 +2674,7 @@ flightPerformance: {
         tags: ["Archive"],
         summary: "List archived flights",
         description:
-          "Returns read-only ARRIVED and CANCELLED flights with a departure date more than 30 days before the current UTC date. Results are sorted newest first, paginated at 15 records per page, and can be searched by flight number or route. Requires an authenticated ADMIN session.",
+          "Returns read-only ARRIVED and CANCELLED flights with a departure date more than 30 days before the current UTC date. Results are sorted newest first, paginated at 15 records per page, and can be searched by flight number or route. Requires an authenticated SYSTEM_ADMIN or OPERATIONS_ADMIN session.",
         security: [{ sessionCookie: [] }],
         parameters: [
           {
@@ -2336,7 +2712,7 @@ flightPerformance: {
           },
           "400": { description: "Invalid page number or search text" },
           "401": { description: "Authentication required" },
-          "403": { description: "ADMIN role required" },
+          "403": { description: "SYSTEM_ADMIN or OPERATIONS_ADMIN role required" },
           "500": { description: "Internal server error" },
         },
       },
@@ -2346,7 +2722,7 @@ flightPerformance: {
         tags: ["Reports"],
         summary: "Get operational report summary",
         description:
-          "Returns flight performance, personnel fatigue distribution and the five most frequently flown routes. Requires ADMIN access.",
+          "Returns flight performance, personnel fatigue distribution and the five most frequently flown routes. Requires SYSTEM_ADMIN or OPERATIONS_ADMIN access.",
         security: [{ sessionCookie: [] }],
         responses: {
           "200": {
@@ -2363,7 +2739,7 @@ flightPerformance: {
             description: "Authentication required",
           },
           "403": {
-            description: "ADMIN role required",
+            description: "SYSTEM_ADMIN or OPERATIONS_ADMIN role required",
           },
           "500": {
             description: "Internal server error",
@@ -2524,7 +2900,7 @@ flightPerformance: {
       get: {
         tags: ["Admin"],
         summary: "List user accounts",
-        description: "ADMIN access required. Password hashes are never returned.",
+        description: "SYSTEM_ADMIN access required. Password hashes are never returned.",
         security: [{ sessionCookie: [] }],
         responses: {
           "200": {
@@ -2536,7 +2912,7 @@ flightPerformance: {
             },
           },
           "401": { description: "Authentication required" },
-          "403": { description: "ADMIN role required" },
+          "403": { description: "SYSTEM_ADMIN role required" },
         },
       },
       post: {
@@ -2572,7 +2948,7 @@ flightPerformance: {
           },
           "400": { description: "Invalid request" },
           "401": { description: "Authentication required" },
-          "403": { description: "ADMIN role or trusted Origin required" },
+          "403": { description: "SYSTEM_ADMIN role or trusted Origin required" },
           "404": { description: "Personnel record not found" },
           "409": { description: "Duplicate account or personnel link" },
         },
@@ -2595,7 +2971,7 @@ flightPerformance: {
             },
           },
           "401": { description: "Authentication required" },
-          "403": { description: "ADMIN role required" },
+          "403": { description: "SYSTEM_ADMIN role required" },
         },
       },
     },
@@ -2604,7 +2980,7 @@ flightPerformance: {
         tags: ["Admin"],
         summary: "Update a user role",
         description:
-          "ADMIN access required. Existing sessions are revoked when the role changes. The last active administrator cannot be demoted.",
+          "SYSTEM_ADMIN access required. Existing sessions are revoked when the role changes. SYSTEM_ADMIN accounts cannot be changed through this endpoint.",
         security: [{ sessionCookie: [] }],
         parameters: [
           {
@@ -2641,9 +3017,12 @@ flightPerformance: {
           },
           "400": { description: "Invalid role or personnel assignment" },
           "401": { description: "Authentication required" },
-          "403": { description: "ADMIN role required or self-demotion blocked" },
+          "403": {
+            description:
+              "SYSTEM_ADMIN role required. Self-role changes are forbidden, and SYSTEM_ADMIN accounts are protected.",
+          },
           "404": { description: "User or personnel not found" },
-          "409": { description: "Last administrator or personnel conflict" },
+          "409": { description: "Personnel assignment conflict" },
         },
       },
     },
@@ -2652,7 +3031,7 @@ flightPerformance: {
         tags: ["Admin"],
         summary: "Activate or deactivate a user account",
         description:
-          "ADMIN access required. Deactivation revokes active sessions. The last active administrator cannot be deactivated.",
+          "SYSTEM_ADMIN access required. Deactivation revokes active sessions. SYSTEM_ADMIN accounts cannot be activated or deactivated through this endpoint.",
         security: [{ sessionCookie: [] }],
         parameters: [
           {
@@ -2689,9 +3068,163 @@ flightPerformance: {
           },
           "400": { description: "Invalid status value" },
           "401": { description: "Authentication required" },
-          "403": { description: "ADMIN role required or self-deactivation blocked" },
+          "403": {
+            description:
+              "SYSTEM_ADMIN role required. Self-deactivation is forbidden, and SYSTEM_ADMIN account status cannot be changed.",
+          },
           "404": { description: "User not found" },
-          "409": { description: "Last active administrator cannot be deactivated" },
+          "409": { description: "Account status conflict" },
+        },
+      },
+    },
+        "/admin/aircraft": {
+      get: {
+        tags: ["Aircraft"],
+        summary: "List aircraft",
+        description:
+          "Returns the aircraft fleet with current airport, seat count and flight assignment count. Requires SYSTEM_ADMIN or OPERATIONS_ADMIN access.",
+        security: [{ sessionCookie: [] }],
+        responses: {
+          "200": {
+            description: "Aircraft fleet",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/AircraftListResponse",
+                },
+              },
+            },
+          },
+          "401": { description: "Authentication required" },
+          "403": { description: "SYSTEM_ADMIN or OPERATIONS_ADMIN role required" },
+          "500": { description: "Internal server error" },
+        },
+      },
+      post: {
+        tags: ["Aircraft"],
+        summary: "Create an aircraft",
+        description:
+          "Creates an aircraft and assigns its current airport. Requires SYSTEM_ADMIN or OPERATIONS_ADMIN access and a trusted Origin header.",
+        security: [{ sessionCookie: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                $ref: "#/components/schemas/CreateAircraftRequest",
+              },
+            },
+          },
+        },
+        responses: {
+          "201": {
+            description: "Aircraft created",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/AircraftMutationResponse",
+                },
+              },
+            },
+          },
+          "400": { description: "Invalid body or aircraft fields" },
+          "401": { description: "Authentication required" },
+          "403": {
+            description: "SYSTEM_ADMIN or OPERATIONS_ADMIN role or trusted Origin required",
+          },
+          "409": { description: "Aircraft registration already exists" },
+          "422": { description: "Selected current airport does not exist" },
+          "500": { description: "Internal server error" },
+        },
+      },
+    },
+
+    "/admin/aircraft/{id}/seats": {
+      get: {
+        tags: ["Aircraft"],
+        summary: "Get an aircraft seat plan",
+        description:
+          "Returns the aircraft details and its complete seat plan. Requires SYSTEM_ADMIN or OPERATIONS_ADMIN access.",
+        security: [{ sessionCookie: [] }],
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            description: "Aircraft UUID",
+            schema: {
+              type: "string",
+              format: "uuid",
+            },
+          },
+        ],
+        responses: {
+          "200": {
+            description: "Aircraft seat plan",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/AircraftSeatPlanResponse",
+                },
+              },
+            },
+          },
+          "400": { description: "Invalid aircraft ID" },
+          "401": { description: "Authentication required" },
+          "403": { description: "SYSTEM_ADMIN or OPERATIONS_ADMIN role required" },
+          "404": { description: "Aircraft not found" },
+          "500": { description: "Internal server error" },
+        },
+      },
+      put: {
+        tags: ["Aircraft"],
+        summary: "Replace an aircraft seat plan",
+        description:
+          "Replaces the complete seat plan. Changes are blocked after the aircraft has been assigned to a flight. Requires a trusted Origin header.",
+        security: [{ sessionCookie: [] }],
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            description: "Aircraft UUID",
+            schema: {
+              type: "string",
+              format: "uuid",
+            },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                $ref: "#/components/schemas/AircraftSeatPlanRequest",
+              },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description: "Aircraft seat plan updated",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/AircraftSeatPlanResponse",
+                },
+              },
+            },
+          },
+          "400": { description: "Invalid aircraft ID or seat plan" },
+          "401": { description: "Authentication required" },
+          "403": {
+            description: "SYSTEM_ADMIN or OPERATIONS_ADMIN role or trusted Origin required",
+          },
+          "404": { description: "Aircraft not found" },
+          "409": {
+            description: "Seat plan is locked, contains duplicate seats, or an update conflict occurred",
+          },
+          "500": { description: "Internal server error" },
         },
       },
     },
@@ -2700,7 +3233,7 @@ flightPerformance: {
         tags: ["Dashboard"],
         summary: "Get dashboard overview metrics",
         description:
-          "Available to authenticated ADMIN and STAFF users only.",
+          "Available to authenticated SYSTEM_ADMIN, OPERATIONS_ADMIN and STAFF users only.",
         security: [{ sessionCookie: [] }],
         responses: {
           "200": {
@@ -2718,7 +3251,7 @@ flightPerformance: {
           },
           "403": {
             description:
-              "Authenticated user does not have ADMIN or STAFF role",
+              "Authenticated user does not have SYSTEM_ADMIN, OPERATIONS_ADMIN or STAFF role",
           },
         },
       },
@@ -2728,7 +3261,7 @@ flightPerformance: {
         tags: ["Dashboard"],
         summary: "Get flight traffic data",
         description:
-          "Available to authenticated ADMIN and STAFF users only.",
+          "Available to authenticated SYSTEM_ADMIN, OPERATIONS_ADMIN and STAFF users only.",
         security: [{ sessionCookie: [] }],
         parameters: [
           {
@@ -2767,7 +3300,7 @@ flightPerformance: {
           },
           "403": {
             description:
-              "Authenticated user does not have ADMIN or STAFF role",
+              "Authenticated user does not have SYSTEM_ADMIN, OPERATIONS_ADMIN or STAFF role",
           },
         },
       },
@@ -2777,7 +3310,7 @@ flightPerformance: {
         tags: ["Dashboard"],
         summary: "Get paginated flights",
         description:
-          "Available to authenticated ADMIN and STAFF users only.",
+          "Available to authenticated SYSTEM_ADMIN, OPERATIONS_ADMIN and STAFF users only.",
         security: [{ sessionCookie: [] }],
         parameters: [
           {
@@ -2811,7 +3344,7 @@ flightPerformance: {
           },
           "403": {
             description:
-              "Authenticated user does not have ADMIN or STAFF role",
+              "Authenticated user does not have SYSTEM_ADMIN, OPERATIONS_ADMIN or STAFF role",
           },
         },
       },
@@ -2821,7 +3354,7 @@ flightPerformance: {
         tags: ["Dashboard"],
         summary: "Get crew details for a flight",
         description:
-          "Available to authenticated ADMIN and STAFF users only.",
+          "Available to authenticated SYSTEM_ADMIN, OPERATIONS_ADMIN and STAFF users only.",
         security: [{ sessionCookie: [] }],
         parameters: [
           {
@@ -2845,7 +3378,7 @@ flightPerformance: {
           },
           "403": {
             description:
-              "Authenticated user does not have ADMIN or STAFF role",
+              "Authenticated user does not have SYSTEM_ADMIN, OPERATIONS_ADMIN or STAFF role",
           },
           "404": { description: "Flight not found" },
         },
@@ -2857,7 +3390,7 @@ flightPerformance: {
         tags: ["Flights"],
         summary: "List and filter flights",
         description:
-          "Available to authenticated ADMIN and STAFF users. Supports search, status, operation and date filters.",
+          "Available to authenticated SYSTEM_ADMIN, OPERATIONS_ADMIN and STAFF users. Supports search, status, operation and date filters.",
         security: [{ sessionCookie: [] }],
         parameters: [
           {
@@ -2913,7 +3446,7 @@ flightPerformance: {
           },
           "400": { description: "Invalid filter or pagination parameters" },
           "401": { description: "Authentication required" },
-          "403": { description: "ADMIN or STAFF role required" },
+          "403": { description: "SYSTEM_ADMIN, OPERATIONS_ADMIN or STAFF role required" },
         },
       },
       post: {
@@ -2942,7 +3475,7 @@ flightPerformance: {
           "400": { description: "Invalid flight input" },
           "401": { description: "Authentication required" },
           "403": {
-            description: "ADMIN or STAFF role required, or Origin rejected",
+            description: "SYSTEM_ADMIN, OPERATIONS_ADMIN or STAFF role required, or Origin rejected",
           },
           "409": {
             description: "Flight number, gate, personnel or schedule conflict",
@@ -2970,7 +3503,7 @@ flightPerformance: {
             },
           },
           "401": { description: "Authentication required" },
-          "403": { description: "ADMIN or STAFF role required" },
+          "403": { description: "SYSTEM_ADMIN, OPERATIONS_ADMIN or STAFF role required" },
         },
       },
     },
@@ -3031,12 +3564,170 @@ flightPerformance: {
           },
           "401": { description: "Authentication required" },
           "403": {
-            description: "ADMIN or STAFF role required, or Origin rejected",
+            description: "SYSTEM_ADMIN, OPERATIONS_ADMIN or STAFF role required, or Origin rejected",
           },
         },
       },
     },
+    "/flights/{id}/aircraft": {
+      post: {
+        tags: ["Flights"],
+        summary: "Assign an aircraft to a flight",
+        description:
+          "Assigns an aircraft to a future scheduled or delayed flight and creates its seat inventory. The aircraft must be active, have a seat plan and satisfy aircraft location and schedule constraints. Requires a trusted Origin header.",
+        security: [{ sessionCookie: [] }],
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            description: "Flight ID",
+            schema: {
+              type: "string",
+              maxLength: 20,
+            },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                $ref: "#/components/schemas/AircraftAssignmentRequest",
+              },
+            },
+          },
+        },
+        responses: {
+          "201": {
+            description: "Aircraft assigned and flight seat inventory created",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/AircraftAssignmentResponse",
+                },
+              },
+            },
+          },
+          "400": {
+            description: "Invalid flight ID, request body or aircraft ID",
+          },
+          "401": { description: "Authentication required" },
+          "403": {
+            description:
+              "SYSTEM_ADMIN, OPERATIONS_ADMIN or STAFF role required, or Origin rejected",
+          },
+          "404": { description: "Flight or aircraft not found" },
+          "409": {
+            description:
+              "Flight is locked, aircraft is inactive or already assigned, seat plan is missing, or aircraft location/schedule conflicts exist",
+          },
+          "422": {
+            description:
+              "Flight route is invalid or no valid route duration is configured",
+          },
+          "500": { description: "Internal server error" },
+        },
+      },
+    },
 
+    "/flights/{id}/fares": {
+      get: {
+        tags: ["Flights"],
+        summary: "Get flight fares",
+        description:
+          "Returns the fare table for a flight, ordered by cabin class.",
+        security: [{ sessionCookie: [] }],
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            description: "Flight ID",
+            schema: {
+              type: "string",
+              maxLength: 20,
+            },
+          },
+        ],
+        responses: {
+          "200": {
+            description: "Flight fare table",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/FlightFaresResponse",
+                },
+              },
+            },
+          },
+          "400": { description: "Invalid flight ID" },
+          "401": { description: "Authentication required" },
+          "403": {
+            description:
+              "SYSTEM_ADMIN, OPERATIONS_ADMIN or STAFF role required",
+          },
+          "404": { description: "Flight not found" },
+          "500": { description: "Internal server error" },
+        },
+      },
+      put: {
+        tags: ["Flights"],
+        summary: "Replace flight fares",
+        description:
+          "Replaces the complete fare table for a future scheduled or delayed flight. Fare changes are blocked while confirmed bookings or unexpired pending bookings exist. Requires a trusted Origin header.",
+        security: [{ sessionCookie: [] }],
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            description: "Flight ID",
+            schema: {
+              type: "string",
+              maxLength: 20,
+            },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                $ref: "#/components/schemas/UpdateFlightFaresRequest",
+              },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description: "Flight fares updated",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/FlightFaresResponse",
+                },
+              },
+            },
+          },
+          "400": {
+            description:
+              "Invalid flight ID, currency, fare list, cabin class or fare amount",
+          },
+          "401": { description: "Authentication required" },
+          "403": {
+            description:
+              "SYSTEM_ADMIN, OPERATIONS_ADMIN or STAFF role required, or Origin rejected",
+          },
+          "404": { description: "Flight not found" },
+          "409": {
+            description:
+              "Flight is locked, active bookings exist, or a concurrent modification conflict occurred",
+          },
+          "500": { description: "Internal server error" },
+        },
+      },
+    },
     "/flights/{id}": {
       get: {
         tags: ["Flights"],
@@ -3060,7 +3751,7 @@ flightPerformance: {
             },
           },
           "401": { description: "Authentication required" },
-          "403": { description: "ADMIN or STAFF role required" },
+          "403": { description: "SYSTEM_ADMIN, OPERATIONS_ADMIN or STAFF role required" },
           "404": { description: "Flight not found" },
         },
       },
@@ -3098,7 +3789,7 @@ flightPerformance: {
           "400": { description: "Invalid flight input" },
           "401": { description: "Authentication required" },
           "403": {
-            description: "ADMIN or STAFF role required, or Origin rejected",
+            description: "SYSTEM_ADMIN, OPERATIONS_ADMIN or STAFF role required, or Origin rejected",
           },
           "404": { description: "Flight not found" },
           "409": {
@@ -3128,7 +3819,7 @@ flightPerformance: {
           "400": { description: "Invalid flight ID" },
           "401": { description: "Authentication required" },
           "403": {
-            description: "ADMIN or STAFF role required, or Origin rejected",
+            description: "SYSTEM_ADMIN, OPERATIONS_ADMIN or STAFF role required, or Origin rejected",
           },
           "404": { description: "Flight not found" },
           "409": { description: "Flight is locked and cannot be deleted" },
@@ -3171,7 +3862,7 @@ flightPerformance: {
           "400": { description: "Invalid flight ID or status" },
           "401": { description: "Authentication required" },
           "403": {
-            description: "ADMIN or STAFF role required, or Origin rejected",
+            description: "SYSTEM_ADMIN, OPERATIONS_ADMIN or STAFF role required, or Origin rejected",
           },
           "404": { description: "Flight not found" },
           "409": { description: "Invalid flight status transition" },

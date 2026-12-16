@@ -11,7 +11,7 @@ import {
   SESSION_COOKIE_NAME,
 } from "../services/session.service.js";
 
-type TestRole = "ADMIN" | "STAFF" | "PASSENGER";
+type TestRole = "SYSTEM_ADMIN" | "STAFF" | "PASSENGER";
 
 interface ArchiveFlight {
   id: string;
@@ -115,7 +115,7 @@ async function request(
 }
 
 before(async () => {
-  await createTestUser("ADMIN");
+  await createTestUser("SYSTEM_ADMIN");
   await createTestUser("STAFF");
   await createTestUser("PASSENGER");
 
@@ -242,10 +242,10 @@ test("PASSENGER cannot access the archive", async () => {
   assert.equal(response.status, 403);
 });
 
-test("ADMIN can access archived flights", async () => {
+test("SYSTEM_ADMIN can access archived flights", async () => {
   const response = await request(
     `/archive?search=${encodeURIComponent(archiveSearch)}`,
-    "ADMIN",
+    "SYSTEM_ADMIN",
   );
 
   assert.equal(response.status, 200);
@@ -279,7 +279,7 @@ test("ADMIN can access archived flights", async () => {
 test("Archive pagination returns 15 records on the first page and one on the second", async () => {
   const firstResponse = await request(
     `/archive?search=${encodeURIComponent(paginationSearch)}&page=1`,
-    "ADMIN",
+    "SYSTEM_ADMIN",
   );
 
   assert.equal(firstResponse.status, 200);
@@ -294,7 +294,7 @@ test("Archive pagination returns 15 records on the first page and one on the sec
 
   const secondResponse = await request(
     `/archive?search=${encodeURIComponent(paginationSearch)}&page=2`,
-    "ADMIN",
+    "SYSTEM_ADMIN",
   );
 
   assert.equal(secondResponse.status, 200);
@@ -308,7 +308,7 @@ test("Archive pagination returns 15 records on the first page and one on the sec
 });
 
 test("Invalid archive page numbers are rejected", async () => {
-  const response = await request("/archive?page=0", "ADMIN");
+  const response = await request("/archive?page=0", "SYSTEM_ADMIN");
 
   assert.equal(response.status, 400);
 });
@@ -318,7 +318,7 @@ test("Archive rejects excessively long search text", async () => {
 
   const response = await request(
     `/archive?search=${search}`,
-    "ADMIN",
+    "SYSTEM_ADMIN",
   );
 
   assert.equal(response.status, 400);

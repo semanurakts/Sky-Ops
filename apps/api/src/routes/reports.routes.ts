@@ -5,7 +5,7 @@ import { prisma } from "../lib/prisma.js";
 const router = Router();
 
 // GET /reports/summary
-// ADMIN-only endpoint. Returns aggregated operational report data.
+// SYSTEM_ADMIN and OPERATIONS_ADMIN endpoint. Returns aggregated operational report data.
 router.get("/summary", async (_req, res, next) => {
   try {
     const [

@@ -28,7 +28,7 @@ const createdUserIds: string[] = [];
 const createdPersonnelIds: string[] = [];
 
 async function createTestUser(
-  role: "ADMIN" | "STAFF" | "PASSENGER",
+  role: "SYSTEM_ADMIN" | "STAFF" | "PASSENGER",
   personnelId?: string,
 ): Promise<{ id: string; cookie: string }> {
   const user = await prisma.user.create({
@@ -110,7 +110,7 @@ before(async () => {
 
   genderId = gender.id;
 
-  const admin = await createTestUser("ADMIN");
+  const admin = await createTestUser("SYSTEM_ADMIN");
   adminCookie = admin.cookie;
 
   const staff = await createTestUser("STAFF");
@@ -184,7 +184,7 @@ test("PASSENGER cannot list personnel", async () => {
   assert.equal(response.status, 403);
 });
 
-test("ADMIN can list personnel", async () => {
+test("SYSTEM_ADMIN can list personnel", async () => {
   const response = await request("/personnel", {
     cookie: adminCookie,
   });
@@ -207,7 +207,7 @@ test("ADMIN can list personnel", async () => {
 // Personnel creation
 // --------------------------------------------------
 
-test("ADMIN creation rejects untrusted origins", async () => {
+test("SYSTEM_ADMIN creation rejects untrusted origins", async () => {
   const response = await request("/personnel", {
     method: "POST",
     cookie: adminCookie,
@@ -266,7 +266,7 @@ test("Invalid gender is rejected", async () => {
   assert.equal(response.status, 400);
 });
 
-test("ADMIN can create personnel", async () => {
+test("SYSTEM_ADMIN can create personnel", async () => {
   const response = await request("/personnel", {
     method: "POST",
     cookie: adminCookie,
@@ -304,7 +304,7 @@ test("ADMIN can create personnel", async () => {
 // Personnel details and history
 // --------------------------------------------------
 
-test("ADMIN can get personnel details", async () => {
+test("SYSTEM_ADMIN can get personnel details", async () => {
   assert.ok(createdPersonnelId);
 
   const response = await request(`/personnel/${createdPersonnelId}`, {
@@ -390,7 +390,7 @@ test("Invalid personnel name is rejected", async () => {
   assert.equal(response.status, 400);
 });
 
-test("ADMIN can update personnel details", async () => {
+test("SYSTEM_ADMIN can update personnel details", async () => {
   const response = await request(`/personnel/${createdPersonnelId}`, {
     method: "PATCH",
     cookie: adminCookie,
@@ -435,7 +435,7 @@ test("Personnel linked to a user account cannot be deleted", async () => {
   assert.ok(exists);
 });
 
-test("ADMIN can delete an unused personnel record", async () => {
+test("SYSTEM_ADMIN can delete an unused personnel record", async () => {
   assert.ok(createdPersonnelId);
 
   const response = await request(

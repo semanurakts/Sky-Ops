@@ -11,8 +11,8 @@ The current v2 foundation focuses on authenticated access, role-based authorizat
 - React-based web application with login and authenticated application state.
 - Operations dashboard interface and protected dashboard API routes.
 - Session-based authentication with HTTP-only cookies.
-- Role-based access for `ADMIN`, `STAFF`, and `PASSENGER` users.
-- Administrator user management, including staff account creation, role changes, and account activation/deactivation.
+- Role-based access for `SYSTEM_ADMIN`, `OPERATIONS_ADMIN`, `STAFF`, and `PASSENGER` users.
+- System administrator user management, including staff account creation, role changes, and account activation/deactivation.
 - Session revocation when account access or permissions change.
 - Password hashing with Argon2id.
 - Request validation and security controls including rate limiting, trusted-origin checks, and Helmet security headers.
@@ -167,10 +167,10 @@ The API currently groups routes under the following prefixes:
 |---|---|---|
 | `/health` | Service health check | Public |
 | `/auth` | Login, current-session lookup, logout | Public entry points; session required where applicable |
-| `/dashboard` | Operations dashboard data | `ADMIN`, `STAFF` |
-| `/dashboard/flights` | Dashboard flight data | `ADMIN`, `STAFF` |
-| `/admin/users` | User and staff-account administration | `ADMIN` |
-| `/api-docs` | Swagger UI | Development: open; production: `ADMIN` |
+| `/dashboard` | Operations dashboard data | `SYSTEM_ADMIN`, `OPERATIONS_ADMIN`, `STAFF` |
+| `/dashboard/flights` | Dashboard flight data | `SYSTEM_ADMIN`, `OPERATIONS_ADMIN`, `STAFF` |
+| `/admin/users` | User and staff-account administration | `SYSTEM_ADMIN` |
+| `/api-docs` | Swagger UI | Development: open; production: `SYSTEM_ADMIN` |
 
 Consult the OpenAPI document at `/api-docs` for the current request and response contracts.
 

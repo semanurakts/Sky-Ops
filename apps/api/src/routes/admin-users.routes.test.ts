@@ -20,7 +20,6 @@ let server: ReturnType<typeof app.listen> | undefined;
 
 let adminId = "";
 let adminCookie = "";
-let baselineActiveAdminCount = 0;
 let staffCookie = "";
 let passengerCookie = "";
 let roleTargetId = "";
@@ -34,7 +33,7 @@ const createdUserIds: string[] = [];
 const createdPersonnelIds: string[] = [];
 
 async function createTestUser(
-  role: "ADMIN" | "STAFF" | "PASSENGER",
+  role: "SYSTEM_ADMIN" | "STAFF" | "PASSENGER",
 ): Promise<{ id: string; cookie: string }> {
   const user = await prisma.user.create({
     data: {
@@ -103,91 +102,8 @@ async function requestAdmin(
   });
 }
 
-// Verify that concurrent administrator operations preserve
-// the minimum active administrator count.
-
-async function assertOneSuccessAndOneSafeRejection(
-  responses: Response[],
-  operation: string,
-): Promise<void> {
-  const statuses = responses
-    .map((response) => response.status)
-    .sort((a, b) => a - b);
-
-  // A pre-existing administrator is outside this test's target set.
-  // Both test-owned administrators may be demoted safely in this case.
-  if (
-    baselineActiveAdminCount > 0 &&
-    statuses[0] === 200 &&
-    statuses[1] === 200
-  ) {
-    return;
-  }
-
-  const expectedResults = [
-    [200, 401],
-    [200, 403],
-    [200, 409],
-  ];
-
-  const isExpectedResult = expectedResults.some(
-    (expected) =>
-      expected[0] === statuses[0] &&
-      expected[1] === statuses[1],
-  );
-
-  assert.ok(
-    isExpectedResult,
-    `Expected one successful ${operation} request and one safe rejection (401, 403 or 409). Received statuses: ${statuses.join(", ")}`,
-  );
-
-  const rejectedResponse = responses.find(
-    (response) => response.status !== 200,
-  );
-
-  if (!rejectedResponse) {
-    return;
-  }
-
-  if (
-    rejectedResponse.status === 403 ||
-    rejectedResponse.status === 409
-  ) {
-    const responseBody = (await rejectedResponse.json()) as {
-      error?: {
-        code?: string;
-      };
-    };
-
-    if (rejectedResponse.status === 403) {
-      assert.equal(
-        responseBody.error?.code,
-        "FORBIDDEN",
-        `Unexpected forbidden response code: ${responseBody.error?.code}`,
-      );
-    }
-
-    if (rejectedResponse.status === 409) {
-      assert.ok(
-        ["TRANSACTION_CONFLICT", "LAST_ACTIVE_ADMIN"].includes(
-          responseBody.error?.code ?? "",
-        ),
-        `Unexpected conflict response code: ${responseBody.error?.code}`,
-      );
-    }
-  }
-}
-
-
 before(async () => {
-  baselineActiveAdminCount = await prisma.user.count({
-    where: {
-      role: "ADMIN",
-      isActive: true,
-    },
-  });
-
-  const admin = await createTestUser("ADMIN");
+  const admin = await createTestUser("SYSTEM_ADMIN");
   adminId = admin.id;
   adminCookie = admin.cookie;
 
@@ -273,7 +189,7 @@ test("PASSENGER cannot list admin users", async () => {
   assert.equal(response.status, 403);
 });
 
-test("ADMIN can list users without exposing password hashes", async () => {
+test("SYSTEM_ADMIN can list users without exposing password hashes", async () => {
   const response = await requestAdmin("/admin/users", {
     cookie: adminCookie,
   });
@@ -292,7 +208,7 @@ test("ADMIN can list users without exposing password hashes", async () => {
   }
 });
 
-test("ADMIN can list unlinked personnel options", async () => {
+test("SYSTEM_ADMIN can list unlinked personnel options", async () => {
   const response = await requestAdmin(
     "/admin/users/personnel-options",
     {
@@ -328,7 +244,7 @@ test("PASSENGER cannot access personnel options", async () => {
 // Account creation
 // --------------------------------------------------
 
-test("ADMIN creation requests reject untrusted origins", async () => {
+test("SYSTEM_ADMIN creation requests reject untrusted origins", async () => {
   const response = await requestAdmin("/admin/users", {
     method: "POST",
     cookie: adminCookie,
@@ -357,7 +273,7 @@ test("STAFF cannot create user accounts", async () => {
   assert.equal(response.status, 403);
 });
 
-test("ADMIN can create a STAFF account with a linked personnel record", async () => {
+test("SYSTEM_ADMIN can create a STAFF account with a linked personnel record", async () => {
   const response = await requestAdmin("/admin/users", {
     method: "POST",
     cookie: adminCookie,
@@ -417,7 +333,7 @@ test("A personnel record cannot be linked to a second account", async () => {
 // Role management
 // --------------------------------------------------
 
-test("ADMIN can promote a PASSENGER account to STAFF", async () => {
+test("SYSTEM_ADMIN can promote a PASSENGER account to STAFF", async () => {
   const response = await requestAdmin(
     `/admin/users/${roleTargetId}/role`,
     {
@@ -452,7 +368,7 @@ test("Changing a user's role revokes their existing session", async () => {
   assert.equal(response.status, 401);
 });
 
-test("ADMIN cannot remove their own administrator role", async () => {
+test("SYSTEM_ADMIN cannot remove their own administrator role", async () => {
   const response = await requestAdmin(
     `/admin/users/${adminId}/role`,
     {
@@ -473,7 +389,7 @@ test("ADMIN cannot remove their own administrator role", async () => {
 // Account status management
 // --------------------------------------------------
 
-test("ADMIN can deactivate a user account and revoke its sessions", async () => {
+test("SYSTEM_ADMIN can deactivate a user account and revoke its sessions", async () => {
   assert.ok(createdAccountId);
 
   const session = await createSession(createdAccountId);
@@ -508,7 +424,7 @@ test("ADMIN can deactivate a user account and revoke its sessions", async () => 
   assert.equal(meResponse.status, 401);
 });
 
-test("ADMIN cannot deactivate their own account", async () => {
+test("SYSTEM_ADMIN cannot deactivate their own account", async () => {
   const response = await requestAdmin(
     `/admin/users/${adminId}/status`,
     {
@@ -541,105 +457,161 @@ test("Invalid account status values are rejected", async () => {
 });
 
 // --------------------------------------------------
-// Concurrent administrator protection
+// New role management and SYSTEM_ADMIN protection
 // --------------------------------------------------
 
-test("Concurrent administrator role changes cannot demote every active administrator", async () => {
-  const secondAdmin = await createTestUser("ADMIN");
+test("SYSTEM_ADMIN can assign OPERATIONS_ADMIN to a user", async () => {
+  const target = await createTestUser("PASSENGER");
 
-  const responses = await Promise.all([
-    requestAdmin(`/admin/users/${secondAdmin.id}/role`, {
+  const response = await requestAdmin(
+    `/admin/users/${target.id}/role`,
+    {
+      method: "PATCH",
+      cookie: adminCookie,
+      origin: trustedOrigin,
+      body: {
+        role: "OPERATIONS_ADMIN",
+      },
+    },
+  );
+
+  assert.equal(response.status, 200);
+
+  const result = (await response.json()) as {
+    user: {
+      role: string;
+      personnelId: string | null;
+    };
+  };
+
+  assert.equal(result.user.role, "OPERATIONS_ADMIN");
+  assert.equal(result.user.personnelId, null);
+
+  // Role changes must revoke existing sessions.
+  const meResponse = await requestAdmin("/auth/me", {
+    cookie: target.cookie,
+  });
+
+  assert.equal(meResponse.status, 401);
+});
+
+test("User management cannot assign SYSTEM_ADMIN role", async () => {
+  const target = await createTestUser("PASSENGER");
+
+  const response = await requestAdmin(
+    `/admin/users/${target.id}/role`,
+    {
+      method: "PATCH",
+      cookie: adminCookie,
+      origin: trustedOrigin,
+      body: {
+        role: "SYSTEM_ADMIN",
+      },
+    },
+  );
+
+  assert.equal(response.status, 400);
+
+  const result = (await response.json()) as {
+    error: {
+      code: string;
+    };
+  };
+
+  assert.equal(result.error.code, "INVALID_ROLE");
+
+  const storedUser = await prisma.user.findUnique({
+    where: {
+      id: target.id,
+    },
+    select: {
+      role: true,
+    },
+  });
+
+  assert.equal(storedUser?.role, "PASSENGER");
+});
+
+test("SYSTEM_ADMIN cannot demote another SYSTEM_ADMIN", async () => {
+  const secondAdmin = await createTestUser("SYSTEM_ADMIN");
+
+  const response = await requestAdmin(
+    `/admin/users/${secondAdmin.id}/role`,
+    {
       method: "PATCH",
       cookie: adminCookie,
       origin: trustedOrigin,
       body: {
         role: "PASSENGER",
       },
-    }),
-    requestAdmin(`/admin/users/${adminId}/role`, {
-      method: "PATCH",
-      cookie: secondAdmin.cookie,
-      origin: trustedOrigin,
-      body: {
-        role: "PASSENGER",
-      },
-    }),
-  ]);
-
-  await assertOneSuccessAndOneSafeRejection(
-    responses,
-    "administrator role change",
-  );
-
-  const activeAdminCount = await prisma.user.count({
-    where: {
-      role: "ADMIN",
-      isActive: true,
     },
-  });
-
-  assert.ok(
-    activeAdminCount >= Math.max(1, baselineActiveAdminCount),
-    `At least one test administrator must remain active. Baseline: ${baselineActiveAdminCount}, actual: ${activeAdminCount}`,
   );
-});
 
-test("Concurrent administrator deactivations cannot deactivate every active administrator", async () => {
-  const existingTestAdmin = await prisma.user.findFirst({
+  assert.equal(response.status, 403);
+
+  const result = (await response.json()) as {
+    error: {
+      code: string;
+    };
+  };
+
+  assert.equal(
+    result.error.code,
+    "SYSTEM_ADMIN_ROLE_PROTECTED",
+  );
+
+  const storedUser = await prisma.user.findUnique({
     where: {
-      id: {
-        in: createdUserIds,
-      },
-      role: "ADMIN",
-      isActive: true,
+      id: secondAdmin.id,
     },
     select: {
-      id: true,
-    },
-  });
-
-  const survivingAdmin = existingTestAdmin
-    ? { id: existingTestAdmin.id }
-    : await createTestUser("ADMIN");
-
-  const survivorSession = await createSession(survivingAdmin.id);
-  const survivorCookie = `${SESSION_COOKIE_NAME}=${survivorSession.token}`;
-
-  const secondAdmin = await createTestUser("ADMIN");
-
-  const responses = await Promise.all([
-    requestAdmin(`/admin/users/${secondAdmin.id}/status`, {
-      method: "PATCH",
-      cookie: survivorCookie,
-      origin: trustedOrigin,
-      body: {
-        isActive: false,
-      },
-    }),
-    requestAdmin(`/admin/users/${survivingAdmin.id}/status`, {
-      method: "PATCH",
-      cookie: secondAdmin.cookie,
-      origin: trustedOrigin,
-      body: {
-        isActive: false,
-      },
-    }),
-  ]);
-
-  await assertOneSuccessAndOneSafeRejection(
-    responses,
-    "administrator deactivation",
-  );
-
-  const activeAdminCount = await prisma.user.count({
-    where: {
-      role: "ADMIN",
+      role: true,
       isActive: true,
     },
   });
 
-  assert.ok(
-    activeAdminCount >= Math.max(1, baselineActiveAdminCount),
-    `At least one test administrator must remain active. Baseline: ${baselineActiveAdminCount}, actual: ${activeAdminCount}`,
+  assert.equal(storedUser?.role, "SYSTEM_ADMIN");
+  assert.equal(storedUser?.isActive, true);
+});
+
+test("SYSTEM_ADMIN cannot deactivate another SYSTEM_ADMIN", async () => {
+  const secondAdmin = await createTestUser("SYSTEM_ADMIN");
+
+  const response = await requestAdmin(
+    `/admin/users/${secondAdmin.id}/status`,
+    {
+      method: "PATCH",
+      cookie: adminCookie,
+      origin: trustedOrigin,
+      body: {
+        isActive: false,
+      },
+    },
   );
+
+  assert.equal(response.status, 403);
+
+  const result = (await response.json()) as {
+    error: {
+      code: string;
+    };
+  };
+
+  assert.equal(
+    result.error.code,
+    "SYSTEM_ADMIN_STATUS_PROTECTED",
+  );
+
+  const storedUser = await prisma.user.findUnique({
+    where: {
+      id: secondAdmin.id,
+    },
+    select: {
+      role: true,
+      isActive: true,
+    },
+  });
+
+  assert.equal(storedUser?.role, "SYSTEM_ADMIN");
+  assert.equal(storedUser?.isActive, true);
 });

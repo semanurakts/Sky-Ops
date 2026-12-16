@@ -107,8 +107,8 @@ async function main(): Promise<void> {
       user?: { role?: string };
     };
 
-    if (loginData.user?.role !== "ADMIN") {
-      throw new Error("The authenticated account is not an Admin.");
+    if (loginData.user?.role !== "SYSTEM_ADMIN") {
+      throw new Error("The authenticated account is not a SYSTEM_ADMIN.");
     }
 
     console.log("Admin login: PASS");
@@ -129,11 +129,11 @@ async function main(): Promise<void> {
       user?: { role?: string };
     };
 
-    if (meResponse.status !== 200 || meData.user?.role !== "ADMIN") {
+    if (meResponse.status !== 200 || meData.user?.role !== "SYSTEM_ADMIN") {
       throw new Error("Admin session verification failed.");
     }
 
-    console.log("GET /auth/me: PASS (ADMIN)");
+    console.log("GET /auth/me: PASS (SYSTEM_ADMIN)");
 
     const logoutResponse = await fetch(`${baseUrl}/auth/logout`, {
       method: "POST",

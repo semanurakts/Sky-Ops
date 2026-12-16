@@ -167,7 +167,8 @@ model RouteDuration {
 }
 
 enum UserRole {
-  ADMIN
+  SYSTEM_ADMIN
+  OPERATIONS_ADMIN
   STAFF
   PASSENGER
 }

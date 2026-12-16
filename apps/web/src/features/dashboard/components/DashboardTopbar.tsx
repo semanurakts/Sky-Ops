@@ -38,10 +38,6 @@ const pageTranslations: Record<
       title: "Uçuş Arşivi",
       description: "Arşivlenmiş uçuş kayıtlarının görüntülenmesi.",
     },
-    users: {
-      title: "Kullanıcı Yönetimi",
-      description: "Sistem kullanıcıları ve erişim yetkilerinin yönetimi.",
-    },
   },
   en: {
     overview: {
@@ -64,10 +60,6 @@ const pageTranslations: Record<
     archive: {
       title: "Flight Archive",
       description: "Viewing archived flight records.",
-    },
-    users: {
-      title: "User Management",
-      description: "Managing system users and access permissions.",
     },
   },
 };
