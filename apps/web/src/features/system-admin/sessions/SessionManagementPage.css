@@ -1,0 +1,359 @@
+.session-management {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+}
+
+.session-management-heading,
+.session-management-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.session-management-heading h1 {
+  margin: 0;
+  color: #1e293b;
+  font-size: 23px;
+  font-weight: 800;
+}
+
+.session-management-heading p,
+.session-management-toolbar p {
+  margin: 6px 0 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.session-management-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  background: #fff;
+  color: #334155;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.session-management-refresh:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.session-management-card {
+  min-width: 0;
+  padding: 24px;
+  border: 1px solid #e2e8f0;
+  border-radius: 15px;
+  background: #fff;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+}
+
+.session-management-toolbar {
+  margin-bottom: 18px;
+}
+
+.session-management-toolbar h2 {
+  margin: 0;
+  color: #1e293b;
+  font-size: 16px;
+  font-weight: 750;
+}
+
+.session-management-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 180px;
+}
+
+.session-management-filter label {
+  color: #475569;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.session-management-filter select {
+  min-height: 40px;
+  padding: 8px 11px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  outline: none;
+  background: #fff;
+  color: #334155;
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.session-management-filter select:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+}
+
+.session-management-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.session-management-table {
+  width: 100%;
+  min-width: 1120px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.session-management-table th {
+  padding: 13px 12px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+}
+
+.session-management-table td {
+  padding: 14px 12px;
+  border-bottom: 1px solid #f1f5f9;
+  color: #334155;
+  font-size: 11px;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.session-management-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.session-management-table tbody tr:hover {
+  background: #f8fafc;
+}
+
+.session-management-account {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 150px;
+  max-width: 220px;
+}
+
+.session-management-account strong {
+  color: #1e293b;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.session-management-account small {
+  color: #94a3b8;
+  font-size: 10px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.session-management-current {
+  display: inline-block;
+  padding: 4px 7px;
+  border-radius: 5px;
+  background: #eff6ff;
+  color: #2563eb;
+  font-size: 9px;
+  font-weight: 750;
+}
+
+.session-management-account-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 6px;
+  border-radius: 5px;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.session-management-account-status.active {
+  background: #ecfdf5;
+  color: #059669;
+}
+
+.session-management-account-status.inactive {
+  background: #fef2f2;
+  color: #dc2626;
+}
+
+.session-management-role {
+  color: #475569;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.session-management-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 9px;
+  border-radius: 20px;
+  font-size: 9px;
+  font-weight: 750;
+}
+
+.session-management-status.active {
+  background: #ecfdf5;
+  color: #059669;
+}
+
+.session-management-status.expired {
+  background: #fff7ed;
+  color: #c2410c;
+}
+
+.session-management-status.revoked {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.session-management-status.inactive {
+  background: #fef2f2;
+  color: #dc2626;
+}
+
+.session-management-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 130px;
+}
+
+.session-management-revoke-button,
+.session-management-bulk-button {
+  padding: 7px 9px;
+  border: 1px solid #fecaca;
+  border-radius: 7px;
+  background: #fef2f2;
+  color: #dc2626;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.session-management-bulk-button {
+  border-color: #fed7aa;
+  background: #fff7ed;
+  color: #c2410c;
+}
+
+.session-management-actions button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.session-management-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 18px;
+  padding-top: 15px;
+  border-top: 1px solid #f1f5f9;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.session-management-pagination > div {
+  display: flex;
+  gap: 7px;
+}
+
+.session-management-pagination button {
+  padding: 8px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  background: #fff;
+  color: #334155;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.session-management-pagination button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.session-management-empty {
+  padding: 30px 12px;
+  color: #94a3b8;
+  font-size: 13px;
+  text-align: center;
+}
+
+.session-management-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 13px 15px;
+  border: 1px solid;
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.session-management-notice.success {
+  border-color: #a7f3d0;
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.session-management-notice.error {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+@media (max-width: 900px) {
+  .session-management-card {
+    padding: 18px;
+  }
+
+  .session-management-table {
+    min-width: 1050px;
+  }
+}
+
+@media (max-width: 600px) {
+  .session-management-heading {
+    align-items: flex-start;
+  }
+
+  .session-management-heading h1 {
+    font-size: 19px;
+  }
+
+  .session-management-card {
+    padding: 15px;
+  }
+
+  .session-management-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .session-management-filter {
+    width: 100%;
+  }
+
+  .session-management-pagination {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

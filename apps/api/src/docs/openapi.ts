@@ -25,6 +25,11 @@ const openApiDocument = {
   description: "Administrative user and personnel account management",
 },
 {
+  name: "Sessions",
+  description:
+    "System administrator session monitoring and revocation. Requires SYSTEM_ADMIN access.",
+},
+{
   name: "Aircraft",
   description:
     "Aircraft fleet and seat-plan management. Requires SYSTEM_ADMIN or OPERATIONS_ADMIN access.",
@@ -386,6 +391,88 @@ const openApiDocument = {
           },
         },
         required: ["users"],
+      },
+      AdminSession: {
+        type: "object",
+        properties: {
+          id: { type: "string", format: "uuid" },
+          userId: { type: "string", format: "uuid" },
+          createdAt: { type: "string", format: "date-time" },
+          lastSeenAt: { type: "string", format: "date-time" },
+          expiresAt: { type: "string", format: "date-time" },
+          revokedAt: {
+            type: "string",
+            format: "date-time",
+            nullable: true,
+          },
+          status: {
+            type: "string",
+            enum: ["ACTIVE", "EXPIRED", "REVOKED", "INACTIVE"],
+          },
+          isCurrent: { type: "boolean" },
+          user: {
+            type: "object",
+            properties: {
+              id: { type: "string", format: "uuid" },
+              email: { type: "string", format: "email" },
+              displayName: { type: "string", nullable: true },
+              role: { $ref: "#/components/schemas/UserRole" },
+              isActive: { type: "boolean" },
+            },
+            required: ["id", "email", "displayName", "role", "isActive"],
+          },
+        },
+        required: [
+          "id", "userId", "createdAt", "lastSeenAt",
+          "expiresAt", "revokedAt", "status", "isCurrent", "user",
+        ],
+      },
+      AdminSessionsResponse: {
+        type: "object",
+        properties: {
+          sessions: {
+            type: "array",
+            items: { $ref: "#/components/schemas/AdminSession" },
+          },
+          pagination: {
+            type: "object",
+            properties: {
+              page: { type: "integer" },
+              pageSize: { type: "integer" },
+              total: { type: "integer" },
+              totalPages: { type: "integer" },
+            },
+            required: ["page", "pageSize", "total", "totalPages"],
+          },
+        },
+        required: ["sessions", "pagination"],
+      },
+      AdminSessionResponse: {
+        type: "object",
+        properties: {
+          session: { $ref: "#/components/schemas/AdminSession" },
+        },
+        required: ["session"],
+      },
+      RevokeSessionResponse: {
+        type: "object",
+        properties: {
+          revoked: { type: "boolean" },
+          session: {
+            allOf: [{ $ref: "#/components/schemas/AdminSession" }],
+            nullable: true,
+          },
+        },
+        required: ["revoked", "session"],
+      },
+      RevokeUserSessionsResponse: {
+        type: "object",
+        properties: {
+          userId: { type: "string", format: "uuid" },
+          revokedCount: { type: "integer" },
+          currentSessionPreserved: { type: "boolean" },
+        },
+        required: ["userId", "revokedCount", "currentSessionPreserved"],
       },
       PersonnelOption: {
         type: "object",
@@ -2896,6 +2983,163 @@ flightPerformance: {
         },
       },
     },
+
+    "/admin/sessions": {
+      get: {
+        tags: ["Sessions"],
+        summary: "List user sessions",
+        description:
+          "SYSTEM_ADMIN access required. Supports pagination, user filtering and session status filtering. Session tokens and hashes are never exposed.",
+        security: [{ sessionCookie: [] }],
+        parameters: [
+          {
+            name: "status",
+            in: "query",
+            schema: {
+              type: "string",
+              enum: ["ACTIVE", "EXPIRED", "REVOKED", "INACTIVE", "ALL"],
+              default: "ACTIVE",
+            },
+          },
+          {
+            name: "page",
+            in: "query",
+            schema: { type: "integer", minimum: 1, default: 1 },
+          },
+          {
+            name: "pageSize",
+            in: "query",
+            schema: {
+              type: "integer",
+              minimum: 1,
+              maximum: 100,
+              default: 20,
+            },
+          },
+          {
+            name: "userId",
+            in: "query",
+            schema: { type: "string", format: "uuid" },
+          },
+        ],
+        responses: {
+          "200": {
+            description: "Paginated session records",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/AdminSessionsResponse",
+                },
+              },
+            },
+          },
+          "400": { description: "Invalid filters or pagination" },
+          "401": { description: "Authentication required" },
+          "403": { description: "SYSTEM_ADMIN role required" },
+        },
+      },
+    },
+    "/admin/sessions/{id}": {
+      get: {
+        tags: ["Sessions"],
+        summary: "Get session details",
+        description:
+          "Returns session metadata and associated user information. Session tokens and hashes are never exposed.",
+        security: [{ sessionCookie: [] }],
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "string", format: "uuid" },
+          },
+        ],
+        responses: {
+          "200": {
+            description: "Session details",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/AdminSessionResponse",
+                },
+              },
+            },
+          },
+          "400": { description: "Invalid session ID" },
+          "401": { description: "Authentication required" },
+          "403": { description: "SYSTEM_ADMIN role required" },
+          "404": { description: "Session not found" },
+        },
+      },
+      delete: {
+        tags: ["Sessions"],
+        summary: "Revoke a session",
+        description:
+          "Requires SYSTEM_ADMIN access and a trusted Origin. The current administrator session cannot be revoked.",
+        security: [{ sessionCookie: [] }],
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "string", format: "uuid" },
+          },
+        ],
+        responses: {
+          "200": {
+            description: "Session revoked",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/RevokeSessionResponse",
+                },
+              },
+            },
+          },
+          "400": { description: "Invalid session ID" },
+          "401": { description: "Authentication required" },
+          "403": { description: "Current session protected or untrusted Origin" },
+          "404": { description: "Session not found" },
+          "409": { description: "Session is not active" },
+        },
+      },
+    },
+    "/admin/users/{userId}/sessions": {
+      delete: {
+        tags: ["Sessions"],
+        summary: "Revoke all active sessions for a user",
+        description:
+          "Requires SYSTEM_ADMIN access and a trusted Origin. The current administrator session is always preserved.",
+        security: [{ sessionCookie: [] }],
+        parameters: [
+          {
+            name: "userId",
+            in: "path",
+            required: true,
+            schema: { type: "string", format: "uuid" },
+          },
+        ],
+        responses: {
+          "200": {
+            description: "User sessions revoked",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/RevokeUserSessionsResponse",
+                },
+              },
+            },
+          },
+          "400": { description: "Invalid user ID" },
+          "401": { description: "Authentication required" },
+          "403": {
+            description: "SYSTEM_ADMIN role required or untrusted Origin",
+          },
+          "404": { description: "User not found" },
+        },
+      },
+    },
+
     "/admin/users": {
       get: {
         tags: ["Admin"],
