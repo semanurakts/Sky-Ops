@@ -22,6 +22,7 @@ import { requireRole } from "./middleware/require-role.middleware.js";
 import reportsRouter from "./routes/reports.routes.js";
 import archiveRouter from "./routes/archive.routes.js";
 import passengerRouter from "./routes/passenger.routes.js";
+import adminSessionsRouter from "./routes/admin-sessions.routes.js";
 
 const app = express();
 
@@ -96,6 +97,14 @@ app.use(
   adminUsersRouter,
 );
 
+// Session management.
+// Only SYSTEM_ADMIN users can view and revoke sessions.
+app.use(
+  "/admin",
+  requireSession,
+  requireRole("SYSTEM_ADMIN"),
+  adminSessionsRouter,
+);
 // --------------------------------------------------
 // OPERATIONS MANAGEMENT
 // --------------------------------------------------

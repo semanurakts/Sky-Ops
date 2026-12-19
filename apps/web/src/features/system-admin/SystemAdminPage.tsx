@@ -1,7 +1,7 @@
-
 import { useState } from "react";
 import { useAuth } from "../auth/useAuth";
 import UserManagementPage from "./users/UserManagementPage";
+import SessionManagementPage from "./sessions/SessionManagementPage";
 import "./SystemAdminPage.css";
 
 type SystemAdminLanguage = "tr" | "en";
@@ -60,7 +60,7 @@ const navigation: NavigationItem[] = [
   {
     id: "sessions",
     icon: "fa-solid fa-shield-halved",
-    available: false,
+    available: true,
     label: {
       tr: "Oturum Yönetimi",
       en: "Session Management",
@@ -282,6 +282,8 @@ function SystemAdminPage() {
         <div className="system-admin-content">
           {activeSection === "users" ? (
             <UserManagementPage language={language} />
+          ) : activeSection === "sessions" ? (
+            <SessionManagementPage language={language} />
           ) : (
             <>
               <section className="system-admin-welcome">

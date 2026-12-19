@@ -79,6 +79,10 @@ jobs:
         working-directory: apps/api
         run: npm run test:admin-users
 
+      - name: Run admin session management tests
+        working-directory: apps/api
+        run: npm run test:admin-sessions
+
       - name: Run flight management tests
         working-directory: apps/api
         run: npm run test:flights
