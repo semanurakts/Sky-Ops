@@ -1,9 +1,10 @@
-
 import { Router } from "express";
 
 import { prisma } from "../lib/prisma.js";
 import { hashPassword } from "../services/password.service.js";
 import { requireTrustedOrigin } from "../middleware/origin.middleware.js";
+import type { Prisma } from "../generated/prisma/client.js";
+import { writeAuditLog } from "../services/audit.service.js";
 
 const router = Router();
 
@@ -21,6 +22,7 @@ type AssignableUserRole = (typeof USER_ROLES)[number];
 const USER_SELECT = {
   id: true,
   email: true,
+  displayName: true,
   role: true,
   isActive: true,
   personnelId: true,
@@ -90,24 +92,186 @@ function getSingleRouteParam(
     : null;
 }
 
-// GET /admin/users
-// List user accounts. SYSTEM_ADMIN access is enforced in app.ts.
-router.get("/", async (_req, res, next) => {
+router.get("/", async (req, res, next) => {
   try {
-    const users = await prisma.user.findMany({
-      select: USER_SELECT,
-      orderBy: {
-        createdAt: "desc",
-      },
-    });
+    const search = getQueryString(req.query.search);
+
+    if (req.query.search !== undefined && search === null) {
+      return res.status(400).json({
+        error: {
+          code: "INVALID_SEARCH",
+          message: "Search must be a single text value.",
+        },
+      });
+    }
+
+    if (search && search.length > 120) {
+      return res.status(400).json({
+        error: {
+          code: "INVALID_SEARCH",
+          message: "Search cannot exceed 120 characters.",
+        },
+      });
+    }
+
+    const rawRole =
+      req.query.role === undefined
+        ? "ALL"
+        : getQueryString(req.query.role)?.toUpperCase();
+
+    if (
+      !rawRole ||
+      (rawRole !== "ALL" &&
+        !FILTERABLE_USER_ROLES.includes(
+          rawRole as (typeof FILTERABLE_USER_ROLES)[number],
+        ))
+    ) {
+      return res.status(400).json({
+        error: {
+          code: "INVALID_ROLE_FILTER",
+          message: "A valid user role is required.",
+        },
+      });
+    }
+
+    const rawStatus =
+      req.query.status === undefined
+        ? "ALL"
+        : getQueryString(req.query.status)?.toUpperCase();
+
+    const allowedStatuses: UserStatusFilter[] = [
+      "ACTIVE",
+      "INACTIVE",
+      "ALL",
+    ];
+
+    if (
+      !rawStatus ||
+      !allowedStatuses.includes(rawStatus as UserStatusFilter)
+    ) {
+      return res.status(400).json({
+        error: {
+          code: "INVALID_STATUS_FILTER",
+          message: "A valid account status is required.",
+        },
+      });
+    }
+
+    const role = rawRole as
+      | (typeof FILTERABLE_USER_ROLES)[number]
+      | "ALL";
+
+    const status = rawStatus as UserStatusFilter;
+
+    const page = getPositiveInteger(req.query.page, 1, 1000000);
+    const pageSize = getPositiveInteger(req.query.pageSize, 20, 100);
+
+    if (page === null || pageSize === null) {
+      return res.status(400).json({
+        error: {
+          code: "INVALID_PAGINATION",
+          message: "Page and pageSize must be valid positive integers.",
+        },
+      });
+    }
+
+    const where: Prisma.UserWhereInput = {};
+
+    if (search) {
+      where.OR = [
+        {
+          email: {
+            contains: search,
+            mode: "insensitive",
+          },
+        },
+        {
+          displayName: {
+            contains: search,
+            mode: "insensitive",
+          },
+        },
+      ];
+    }
+
+    if (role !== "ALL") {
+      where.role = role;
+    }
+
+    if (status === "ACTIVE") {
+      where.isActive = true;
+    } else if (status === "INACTIVE") {
+      where.isActive = false;
+    }
+
+    const [users, total] = await prisma.$transaction([
+      prisma.user.findMany({
+        where,
+        select: USER_SELECT,
+        orderBy: {
+          createdAt: "desc",
+        },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      prisma.user.count({ where }),
+    ]);
 
     res.setHeader("Cache-Control", "no-store");
 
-    return res.status(200).json({ users });
+    return res.status(200).json({
+      users,
+      pagination: {
+        page,
+        pageSize,
+        total,
+        totalPages: Math.ceil(total / pageSize),
+      },
+    });
   } catch (error) {
     next(error);
   }
 });
+const FILTERABLE_USER_ROLES = [
+  "SYSTEM_ADMIN",
+  "OPERATIONS_ADMIN",
+  "STAFF",
+  "PASSENGER",
+] as const;
+
+type UserStatusFilter = "ACTIVE" | "INACTIVE" | "ALL";
+
+function getQueryString(value: unknown): string | null {
+  return typeof value === "string" ? value.trim() : null;
+}
+
+function getPositiveInteger(
+  value: unknown,
+  fallback: number,
+  maximum: number,
+): number | null {
+  if (value === undefined) {
+    return fallback;
+  }
+
+  const raw = getQueryString(value);
+
+  if (raw === null || !/^\d+$/.test(raw)) {
+    return null;
+  }
+
+  const parsed = Number(raw);
+
+  if (
+    !Number.isSafeInteger(parsed) ||
+    parsed < 1 ||
+    parsed > maximum
+  ) {
+    return null;
+  }
+
+  return parsed;
+}
 
 // GET /admin/users/personnel-options
 // List personnel records that are not linked to a user account.
@@ -133,6 +297,46 @@ router.get("/personnel-options", async (_req, res, next) => {
     res.setHeader("Cache-Control", "no-store");
 
     return res.status(200).json({ personnel });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// GET /admin/users/:id
+// View user details without exposing password hashes.
+router.get("/:id", async (req, res, next) => {
+  try {
+    const id = getSingleRouteParam(req.params.id);
+
+    const UUID_PATTERN =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+    if (!id || !UUID_PATTERN.test(id)) {
+      return res.status(400).json({
+        error: {
+          code: "INVALID_USER_ID",
+          message: "A valid user ID is required.",
+        },
+      });
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id },
+      select: USER_SELECT,
+    });
+
+    if (!user) {
+      return res.status(404).json({
+        error: {
+          code: "USER_NOT_FOUND",
+          message: "User account not found.",
+        },
+      });
+    }
+
+    res.setHeader("Cache-Control", "no-store");
+
+    return res.status(200).json({ user });
   } catch (error) {
     next(error);
   }
@@ -178,6 +382,18 @@ router.post("/", requireTrustedOrigin, async (req, res, next) => {
       });
     }
 
+const actor = req.auth?.user;
+const actorSessionId = req.auth?.sessionId;
+
+if (!actor || !actorSessionId) {
+  return res.status(401).json({
+    error: {
+      code: "UNAUTHENTICATED",
+      message: "Authentication is required.",
+    },
+  });
+}
+
     const passwordHash = await hashPassword(password);
 
     const result = await prisma.$transaction(
@@ -209,6 +425,22 @@ router.post("/", requireTrustedOrigin, async (req, res, next) => {
           },
           select: USER_SELECT,
         });
+
+await writeAuditLog({
+  tx,
+  actorUserId: actor.id,
+  actorEmail: actor.email,
+  actorSessionId,
+  targetUserId: user.id,
+  targetUserEmail: user.email,
+  action: "USER_CREATED",
+  targetType: "USER",
+  targetId: user.id,
+  metadata: {
+    role: "STAFF",
+    personnelId,
+  },
+});
 
         return { kind: "CREATED", user } as const;
       },
@@ -274,11 +506,13 @@ router.patch("/:id/role", requireTrustedOrigin, async (req, res, next) => {
       });
     }
 
-    const actorId = req.auth?.user.id;
+    const actor = req.auth?.user;
+const actorSessionId = req.auth?.sessionId;
+const actorId = actor?.id;
     const body = isRecord(req.body) ? req.body : {};
     const nextRole = body.role;
 
-    if (!actorId) {
+if (!actor || !actorSessionId) {
       return res.status(401).json({
         error: {
           code: "UNAUTHENTICATED",
@@ -301,12 +535,13 @@ router.patch("/:id/role", requireTrustedOrigin, async (req, res, next) => {
       async (tx) => {
         const target = await tx.user.findUnique({
           where: { id: userId },
-          select: {
-            id: true,
-            role: true,
-            isActive: true,
-            personnelId: true,
-          },
+select: {
+  id: true,
+  email: true,
+  role: true,
+  isActive: true,
+  personnelId: true,
+},
         });
 
         if (!target) {
@@ -366,19 +601,47 @@ router.patch("/:id/role", requireTrustedOrigin, async (req, res, next) => {
           select: USER_SELECT,
         });
 
-        if (target.role !== nextRole) {
-          await tx.session.updateMany({
-            where: {
-              userId,
-              revokedAt: null,
-            },
-            data: {
-              revokedAt: new Date(),
-            },
-          });
-        }
+let revokedSessionCount = 0;
 
-        return { kind: "UPDATED", user } as const;
+if (target.role !== nextRole) {
+  const revokedSessions = await tx.session.updateMany({
+    where: {
+      userId,
+      revokedAt: null,
+    },
+    data: {
+      revokedAt: new Date(),
+    },
+  });
+
+  revokedSessionCount = revokedSessions.count;
+}
+
+if (
+  target.role !== user.role ||
+  target.personnelId !== user.personnelId
+) {
+  await writeAuditLog({
+    tx,
+    actorUserId: actor.id,
+    actorEmail: actor.email,
+    actorSessionId,
+    targetUserId: user.id,
+    targetUserEmail: user.email,
+    action: "USER_ROLE_CHANGED",
+    targetType: "USER",
+    targetId: user.id,
+    metadata: {
+      previousRole: target.role,
+      nextRole: user.role,
+      previousPersonnelId: target.personnelId,
+      nextPersonnelId: user.personnelId,
+      revokedSessionCount,
+    },
+  });
+}
+
+return { kind: "UPDATED", user } as const;
       },
       { isolationLevel: "Serializable" },
     );
@@ -470,11 +733,13 @@ router.patch("/:id/status", requireTrustedOrigin, async (req, res, next) => {
       });
     }
 
-    const actorId = req.auth?.user.id;
+const actor = req.auth?.user;
+const actorSessionId = req.auth?.sessionId;
+const actorId = actor?.id;
     const body = isRecord(req.body) ? req.body : {};
     const isActive = body.isActive;
 
-    if (!actorId) {
+if (!actor || !actorSessionId) {
       return res.status(401).json({
         error: {
           code: "UNAUTHENTICATED",
@@ -496,11 +761,12 @@ router.patch("/:id/status", requireTrustedOrigin, async (req, res, next) => {
       async (tx) => {
         const target = await tx.user.findUnique({
           where: { id: userId },
-          select: {
-            id: true,
-            role: true,
-            isActive: true,
-          },
+select: {
+  id: true,
+  email: true,
+  role: true,
+  isActive: true,
+},
         });
 
         if (!target) {
@@ -516,27 +782,52 @@ router.patch("/:id/status", requireTrustedOrigin, async (req, res, next) => {
           return { kind: "SYSTEM_ADMIN_STATUS_PROTECTED" } as const;
         }
 
-        const user = await tx.user.update({
-          where: { id: userId },
-          data: {
-            isActive,
-          },
-          select: USER_SELECT,
-        });
+       const user = await tx.user.update({
+  where: { id: userId },
+  data: {
+    isActive,
+  },
+  select: USER_SELECT,
+});
 
-        if (!isActive) {
-          await tx.session.updateMany({
-            where: {
-              userId,
-              revokedAt: null,
-            },
-            data: {
-              revokedAt: new Date(),
-            },
-          });
-        }
+let revokedSessionCount = 0;
 
-        return { kind: "UPDATED", user } as const;
+if (!isActive) {
+  const revokedSessions = await tx.session.updateMany({
+    where: {
+      userId,
+      revokedAt: null,
+    },
+    data: {
+      revokedAt: new Date(),
+    },
+  });
+
+  revokedSessionCount = revokedSessions.count;
+}
+
+if (target.isActive !== user.isActive) {
+  await writeAuditLog({
+    tx,
+    actorUserId: actor.id,
+    actorEmail: actor.email,
+    actorSessionId,
+    targetUserId: user.id,
+    targetUserEmail: user.email,
+    action: user.isActive
+      ? "USER_ACTIVATED"
+      : "USER_DEACTIVATED",
+    targetType: "USER",
+    targetId: user.id,
+    metadata: {
+      previousIsActive: target.isActive,
+      nextIsActive: user.isActive,
+      revokedSessionCount,
+    },
+  });
+}
+
+return { kind: "UPDATED", user } as const;
       },
       { isolationLevel: "Serializable" },
     );

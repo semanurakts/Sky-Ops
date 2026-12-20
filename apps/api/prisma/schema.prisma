@@ -173,6 +173,20 @@ enum UserRole {
   PASSENGER
 }
 
+enum AuditAction {
+  USER_CREATED
+  USER_ROLE_CHANGED
+  USER_ACTIVATED
+  USER_DEACTIVATED
+  SESSION_REVOKED
+  USER_SESSIONS_REVOKED
+}
+
+enum AuditTargetType {
+  USER
+  SESSION
+}
+
 enum BookingStatus {
   PENDING
   CONFIRMED
@@ -413,4 +427,27 @@ model BookingSeat {
   @@index([flightSeatId])
   @@index([bookingFlightId, bookingPassengerId])
   @@index([status, holdExpiresAt])
+}
+
+model AuditLog {
+  id              String  @id @default(uuid()) @db.Uuid
+  actorUserId     String  @db.Uuid
+  actorEmail      String  @db.VarChar(254)
+  actorSessionId  String? @db.Uuid
+  targetUserId    String  @db.Uuid
+  targetUserEmail String  @db.VarChar(254)
+
+  action     AuditAction
+  targetType AuditTargetType
+  targetId   String          @db.Uuid
+
+  metadata Json?
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([actorUserId, createdAt])
+  @@index([targetUserId, createdAt])
+  @@index([action, createdAt])
+  @@index([createdAt])
+  @@index([actorSessionId, createdAt])
 }
