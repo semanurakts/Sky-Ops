@@ -202,6 +202,81 @@ const openApiDocument = {
         },
         required: ["status", "database"],
       },
+      ApiMonitoringResponse: {
+        type: "object",
+        properties: {
+          status: {
+            type: "string",
+            enum: ["healthy", "degraded"],
+          },
+          checkedAt: { type: "string", format: "date-time" },
+          api: {
+            type: "object",
+            properties: {
+              status: { type: "string", example: "healthy" },
+              service: { type: "string", example: "skyops-api" },
+              startedAt: { type: "string", format: "date-time" },
+              uptimeSeconds: { type: "integer", minimum: 0 },
+              totalRequests: { type: "integer", minimum: 0 },
+              totalServerErrors: { type: "integer", minimum: 0 },
+              averageResponseTimeMs: { type: "number", minimum: 0 },
+              lastResponseTimeMs: {
+                type: "number",
+                nullable: true,
+              },
+              lastRequestAt: {
+                type: "string",
+                format: "date-time",
+                nullable: true,
+              },
+            },
+            required: [
+              "status",
+              "service",
+              "startedAt",
+              "uptimeSeconds",
+              "totalRequests",
+              "totalServerErrors",
+              "averageResponseTimeMs",
+              "lastResponseTimeMs",
+              "lastRequestAt",
+            ],
+          },
+          database: {
+            type: "object",
+            properties: {
+              status: {
+                type: "string",
+                enum: ["connected", "disconnected"],
+              },
+              responseTimeMs: {
+                type: "number",
+                nullable: true,
+              },
+            },
+            required: ["status", "responseTimeMs"],
+          },
+          recentErrors: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                code: { type: "string" },
+                statusCode: { type: "integer" },
+                timestamp: { type: "string", format: "date-time" },
+              },
+              required: ["code", "statusCode", "timestamp"],
+            },
+          },
+        },
+        required: [
+          "status",
+          "checkedAt",
+          "api",
+          "database",
+          "recentErrors",
+        ],
+      },
       PilotSummary: {
         type: "object",
         nullable: true,
@@ -3206,6 +3281,36 @@ flightPerformance: {
             description: "SYSTEM_ADMIN role required or untrusted Origin",
           },
           "404": { description: "User not found" },
+        },
+      },
+    },
+    "/admin/monitoring/api": {
+      get: {
+        tags: ["Admin"],
+        summary: "Get API monitoring metrics",
+        description:
+          "Returns API health, uptime, request metrics, database connectivity, response times, and recent service errors. Requires SYSTEM_ADMIN access.",
+        security: [{ sessionCookie: [] }],
+        responses: {
+          "200": {
+            description: "API and database monitoring metrics",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/ApiMonitoringResponse",
+                },
+              },
+            },
+          },
+          "401": {
+            description: "Authentication required",
+          },
+          "403": {
+            description: "SYSTEM_ADMIN role required",
+          },
+          "500": {
+            description: "Internal server error",
+          },
         },
       },
     },
