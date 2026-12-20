@@ -1,8 +1,6 @@
-
 import { createHash, randomBytes } from "node:crypto";
 import { prisma } from "../lib/prisma.js";
-
-export const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
+import { getSystemConfigurationValue } from "./system-configuration.service.js";
 
 export const SESSION_COOKIE_NAME =
   process.env.NODE_ENV === "production"
@@ -14,8 +12,14 @@ export const SESSION_COOKIE_OPTIONS = {
   secure: process.env.NODE_ENV === "production",
   sameSite: "lax" as const,
   path: "/",
-  maxAge: SESSION_TTL_MS,
 };
+
+export function getSessionCookieOptions(expiresAt: Date) {
+  return {
+    ...SESSION_COOKIE_OPTIONS,
+    maxAge: Math.max(0, expiresAt.getTime() - Date.now()),
+  };
+}
 
 export function hashSessionToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
@@ -26,10 +30,16 @@ export async function createSession(userId: string) {
     throw new Error("A valid user ID is required.");
   }
 
+  const timeoutMinutes = await getSystemConfigurationValue(
+    "session.timeout_minutes",
+  );
+
   const token = randomBytes(32).toString("base64url");
   const tokenHash = hashSessionToken(token);
 
-  const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
+  const expiresAt = new Date(
+    Date.now() + timeoutMinutes * 60 * 1000,
+  );
 
   await prisma.session.create({
     data: {
@@ -39,8 +49,6 @@ export async function createSession(userId: string) {
     },
   });
 
-  // Return the raw token only once, so it can be
-  // placed in the user's HttpOnly cookie.
   return {
     token,
     expiresAt,
@@ -58,14 +66,14 @@ export async function findActiveSession(token: string) {
     where: { tokenHash },
     include: {
       user: {
-select: {
-  id: true,
-  email: true,
-  displayName: true,
-  role: true,
-  isActive: true,
-  personnelId: true,
-},
+        select: {
+          id: true,
+          email: true,
+          displayName: true,
+          role: true,
+          isActive: true,
+          personnelId: true,
+        },
       },
     },
   });
@@ -85,7 +93,10 @@ select: {
   }
 
   // Update activity at most once every five minutes.
-  if (now.getTime() - session.lastSeenAt.getTime() >= 5 * 60 * 1000) {
+  if (
+    now.getTime() - session.lastSeenAt.getTime() >=
+    5 * 60 * 1000
+  ) {
     await prisma.session.updateMany({
       where: {
         id: session.id,

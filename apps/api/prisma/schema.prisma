@@ -193,6 +193,12 @@ enum SystemLogLevel {
   ERROR
 }
 
+enum SystemConfigurationValueType {
+  INTEGER
+  BOOLEAN
+  STRING
+}
+
 enum BookingStatus {
   PENDING
   CONFIRMED
@@ -480,4 +486,40 @@ model SystemLog {
   @@index([source, createdAt])
   @@index([requestId])
   @@index([statusCode, createdAt])
+}
+
+model SystemConfiguration {
+  key         String                        @id @db.VarChar(120)
+  category    String                        @db.VarChar(60)
+  valueType   SystemConfigurationValueType
+  value       Json                          @db.JsonB
+  description String                        @db.VarChar(500)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  history SystemConfigurationHistory[]
+
+  @@index([category, key])
+  @@index([updatedAt])
+}
+
+model SystemConfigurationHistory {
+  id              String   @id @default(uuid()) @db.Uuid
+  configurationKey String  @db.VarChar(120)
+
+  oldValue Json? @db.JsonB
+  newValue Json  @db.JsonB
+
+  actorUserId    String  @db.Uuid
+  actorEmail     String  @db.VarChar(254)
+  actorSessionId String? @db.Uuid
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+configuration SystemConfiguration @relation(fields: [configurationKey], references: [key], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([configurationKey, createdAt])
+  @@index([actorUserId, createdAt])
+  @@index([createdAt])
 }

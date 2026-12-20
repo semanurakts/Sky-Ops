@@ -3,13 +3,11 @@ import { Router, type NextFunction, type Response } from "express";
 
 import { prisma } from "../lib/prisma.js";
 import { requireTrustedOrigin } from "../middleware/origin.middleware.js";
+import { getSystemConfigurationValue } from "../services/system-configuration.service.js";
 
 const router = Router();
 
 const BOOKABLE_FLIGHT_STATUSES = ["SCHEDULED", "DELAYED"];
-
-const BOOKING_HOLD_DURATION_MS = 15 * 60 * 1000;
-const MAX_BOOKING_PASSENGERS = 9;
 
 const PASSENGER_TYPES = ["ADULT", "CHILD", "INFANT"] as const;
 const CABIN_CLASSES = ["ECONOMY", "BUSINESS", "FIRST"] as const;
@@ -64,7 +62,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function parseHoldBookingInput(value: unknown): HoldBookingInput {
+function parseHoldBookingInput(
+  value: unknown,
+  maxPassengers: number,
+): HoldBookingInput {
   if (!isRecord(value)) {
     throw new PassengerApiError(
       400,
@@ -108,12 +109,12 @@ function parseHoldBookingInput(value: unknown): HoldBookingInput {
   if (
     !Array.isArray(value.passengers) ||
     value.passengers.length === 0 ||
-    value.passengers.length > MAX_BOOKING_PASSENGERS
+    value.passengers.length > maxPassengers
   ) {
     throw new PassengerApiError(
       400,
       "INVALID_PASSENGERS",
-      `A booking must contain between 1 and ${MAX_BOOKING_PASSENGERS} passengers.`,
+      `A booking must contain between 1 and ${maxPassengers} passengers.`,
     );
   }
 
@@ -1173,14 +1174,22 @@ router.post(
         );
       }
 
-      const input = parseHoldBookingInput(req.body);
+      const maxPassengers = await getSystemConfigurationValue(
+  "booking.max_passengers",
+);
+
+const input = parseHoldBookingInput(req.body, maxPassengers);
+
+const holdDurationMinutes = await getSystemConfigurationValue(
+  "booking.hold_duration_minutes",
+);
       const userId = req.auth.user.id;
 
       const result = await prisma.$transaction(async (tx) => {
         const now = new Date();
-        const expiresAt = new Date(
-          now.getTime() + BOOKING_HOLD_DURATION_MS,
-        );
+const expiresAt = new Date(
+  now.getTime() + holdDurationMinutes * 60 * 1000,
+);
 
         const selectedSeatIds = input.flights
           .flatMap((flight) =>

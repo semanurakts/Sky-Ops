@@ -15,7 +15,7 @@ import {
   createSession,
   revokeSession,
   SESSION_COOKIE_NAME,
-  SESSION_COOKIE_OPTIONS,
+  getSessionCookieOptions,
 } from "../services/session.service.js";
 
 import {
@@ -132,7 +132,7 @@ router.post(
       res.cookie(
         SESSION_COOKIE_NAME,
         session.token,
-        SESSION_COOKIE_OPTIONS,
+        getSessionCookieOptions(session.expiresAt),
       );
 
       res.setHeader("Cache-Control", "no-store");
@@ -234,7 +234,7 @@ select: {
       res.cookie(
         SESSION_COOKIE_NAME,
         session.token,
-        SESSION_COOKIE_OPTIONS,
+        getSessionCookieOptions(session.expiresAt),
       );
 
       res.setHeader("Cache-Control", "no-store");

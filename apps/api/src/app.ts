@@ -25,6 +25,7 @@ import passengerRouter from "./routes/passenger.routes.js";
 import adminSessionsRouter from "./routes/admin-sessions.routes.js";
 import adminAuditLogsRouter from "./routes/admin-audit-logs.routes.js";
 import adminSystemLogsRouter from "./routes/admin-system-logs.routes.js";
+import adminSystemConfigurationRouter from "./routes/admin-system-configuration.routes.js";
 
 import adminMonitoringRouter from "./routes/admin-monitoring.routes.js";
 import { performance } from "node:perf_hooks";
@@ -157,6 +158,13 @@ app.use(
   requireSession,
   requireRole("SYSTEM_ADMIN"),
   adminAuditLogsRouter,
+);
+
+app.use(
+  "/admin/system-configuration",
+  requireSession,
+  requireRole("SYSTEM_ADMIN"),
+  adminSystemConfigurationRouter,
 );
 
 app.use(
