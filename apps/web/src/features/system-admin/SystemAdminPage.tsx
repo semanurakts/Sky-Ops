@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "../auth/useAuth";
 import UserManagementPage from "./users/UserManagementPage";
 import SessionManagementPage from "./sessions/SessionManagementPage";
@@ -6,6 +6,7 @@ import AuditLogsPage from "./audit-logs/AuditLogsPage";
 import ApiMonitoringPage from "./api-monitoring/ApiMonitoringPage";
 import DatabaseMonitoringPage from "./database-monitoring/DatabaseMonitoringPage";
 import SystemLogsPage from "./SystemLogsPage";
+import SystemConfigurationPage from "./SystemConfigurationPage";
 import "./SystemAdminPage.css";
 
 type SystemAdminLanguage = "tr" | "en";
@@ -129,7 +130,7 @@ const navigation: NavigationItem[] = [
   {
     id: "configuration",
     icon: "fa-solid fa-sliders",
-    available: false,
+    available: true,
     label: {
       tr: "Yapılandırma",
       en: "Configuration",
@@ -151,9 +152,28 @@ function SystemAdminPage() {
   });
 
   const [activeSection, setActiveSection] =
-    useState<SystemAdminSection>("overview");
+    useState<SystemAdminSection>(() => {
+      const savedSection = localStorage.getItem(
+        "skyOpsSystemAdminSection",
+      );
+
+      const savedNavigation = navigation.find(
+        (item) =>
+          item.id === savedSection &&
+          item.available,
+      );
+
+      return savedNavigation?.id ?? "overview";
+    });
 
   const tr = language === "tr";
+
+  useEffect(() => {
+    localStorage.setItem(
+      "skyOpsSystemAdminSection",
+      activeSection,
+    );
+  }, [activeSection]);
 
   const activeNavigation = navigation.find(
     (item) => item.id === activeSection,
@@ -296,6 +316,8 @@ function SystemAdminPage() {
             <AuditLogsPage language={language} />
           ) : activeSection === "logs" ? (
             <SystemLogsPage language={language} />
+          ) : activeSection === "configuration" ? (
+            <SystemConfigurationPage language={language} />
           ) : (
             <>
               <section className="system-admin-welcome">

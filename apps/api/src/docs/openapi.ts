@@ -779,6 +779,121 @@ const openApiDocument = {
         required: ["logs", "pagination"],
       },
 
+      AdminSystemConfiguration: {
+        type: "object",
+        properties: {
+          key: { type: "string" },
+          category: { type: "string" },
+          valueType: {
+            type: "string",
+            enum: ["INTEGER"],
+          },
+          value: { type: "integer" },
+          description: { type: "string" },
+          min: { type: "integer" },
+          max: { type: "integer" },
+          updatedAt: { type: "string", format: "date-time" },
+        },
+        required: [
+          "key",
+          "category",
+          "valueType",
+          "value",
+          "description",
+          "min",
+          "max",
+          "updatedAt",
+        ],
+      },
+
+      AdminSystemConfigurationsResponse: {
+        type: "object",
+        properties: {
+          configurations: {
+            type: "array",
+            items: {
+              $ref: "#/components/schemas/AdminSystemConfiguration",
+            },
+          },
+        },
+        required: ["configurations"],
+      },
+
+      AdminSystemConfigurationUpdateResponse: {
+        type: "object",
+        properties: {
+          configuration: {
+            type: "object",
+            properties: {
+              changed: { type: "boolean" },
+              key: { type: "string" },
+              oldValue: { type: "integer" },
+              value: { type: "integer" },
+              updatedAt: { type: "string", format: "date-time" },
+            },
+            required: [
+              "changed",
+              "key",
+              "oldValue",
+              "value",
+              "updatedAt",
+            ],
+          },
+        },
+        required: ["configuration"],
+      },
+
+      AdminSystemConfigurationHistoryEntry: {
+        type: "object",
+        properties: {
+          id: { type: "string", format: "uuid" },
+          configurationKey: { type: "string" },
+          oldValue: { type: "integer", nullable: true },
+          newValue: { type: "integer" },
+          actorUserId: { type: "string", format: "uuid" },
+          actorEmail: { type: "string", format: "email" },
+          actorSessionId: {
+            type: "string",
+            format: "uuid",
+            nullable: true,
+          },
+          createdAt: { type: "string", format: "date-time" },
+        },
+        required: [
+          "id",
+          "configurationKey",
+          "oldValue",
+          "newValue",
+          "actorUserId",
+          "actorEmail",
+          "actorSessionId",
+          "createdAt",
+        ],
+      },
+
+      AdminSystemConfigurationHistoryResponse: {
+        type: "object",
+        properties: {
+          history: {
+            type: "array",
+            items: {
+              $ref: "#/components/schemas/AdminSystemConfigurationHistoryEntry",
+            },
+          },
+          pagination: {
+            type: "object",
+            properties: {
+              page: { type: "integer" },
+              pageSize: { type: "integer" },
+              total: { type: "integer" },
+              totalPages: { type: "integer" },
+            },
+            required: ["page", "pageSize", "total", "totalPages"],
+          },
+        },
+        required: ["history", "pagination"],
+      },
+
       AdminSessionResponse: {
         type: "object",
         properties: {
@@ -3647,6 +3762,183 @@ flightPerformance: {
       },
     },
 
+    "/admin/system-configuration": {
+      get: {
+        tags: ["Admin"],
+        summary: "List system configuration",
+        description:
+          "Lists approved, non-secret configuration values. Requires SYSTEM_ADMIN access.",
+        security: [{ sessionCookie: [] }],
+        responses: {
+          "200": {
+            description: "System configuration values",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/AdminSystemConfigurationsResponse",
+                },
+              },
+            },
+          },
+          "401": {
+            description: "Authentication required",
+          },
+          "403": {
+            description: "SYSTEM_ADMIN role required",
+          },
+          "500": {
+            description: "Internal server error",
+          },
+        },
+      },
+    },
+
+    "/admin/system-configuration/{key}": {
+      put: {
+        tags: ["Admin"],
+        summary: "Update system configuration",
+        description:
+          "Updates an approved system configuration value. The change and immutable history record are written in one transaction. Requires SYSTEM_ADMIN access.",
+        security: [{ sessionCookie: [] }],
+        parameters: [
+          {
+            name: "key",
+            in: "path",
+            required: true,
+            schema: {
+              type: "string",
+              enum: [
+                "session.timeout_minutes",
+                "booking.hold_duration_minutes",
+                "booking.max_passengers",
+              ],
+            },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  value: { type: "integer" },
+                },
+                required: ["value"],
+              },
+              examples: {
+                sessionTimeout: {
+                  value: { value: 480 },
+                },
+                bookingHoldDuration: {
+                  value: { value: 15 },
+                },
+                bookingPassengerLimit: {
+                  value: { value: 9 },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description: "Configuration updated",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/AdminSystemConfigurationUpdateResponse",
+                },
+              },
+            },
+          },
+          "400": {
+            description: "Invalid configuration value",
+          },
+          "401": {
+            description: "Authentication required",
+          },
+          "403": {
+            description: "SYSTEM_ADMIN role required",
+          },
+          "404": {
+            description: "Configuration not found",
+          },
+          "500": {
+            description: "Internal server error",
+          },
+        },
+      },
+    },
+
+    "/admin/system-configuration/history": {
+      get: {
+        tags: ["Admin"],
+        summary: "List system configuration history",
+        description:
+          "Read-only, paginated configuration change history. Requires SYSTEM_ADMIN access.",
+        security: [{ sessionCookie: [] }],
+        parameters: [
+          {
+            name: "key",
+            in: "query",
+            required: false,
+            schema: {
+              type: "string",
+              enum: [
+                "session.timeout_minutes",
+                "booking.hold_duration_minutes",
+                "booking.max_passengers",
+              ],
+            },
+          },
+          {
+            name: "page",
+            in: "query",
+            required: false,
+            schema: {
+              type: "integer",
+              minimum: 1,
+              default: 1,
+            },
+          },
+          {
+            name: "pageSize",
+            in: "query",
+            required: false,
+            schema: {
+              type: "integer",
+              minimum: 1,
+              maximum: 100,
+              default: 20,
+            },
+          },
+        ],
+        responses: {
+          "200": {
+            description: "Configuration change history",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/AdminSystemConfigurationHistoryResponse",
+                },
+              },
+            },
+          },
+          "400": {
+            description: "Invalid filter or pagination parameters",
+          },
+          "401": {
+            description: "Authentication required",
+          },
+          "403": {
+            description: "SYSTEM_ADMIN role required",
+          },
+          "500": {
+            description: "Internal server error",
+          },
+        },
+      },
+    },
 
     "/admin/audit-logs": {
       get: {

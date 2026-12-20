@@ -26,7 +26,9 @@
     "test:admin-monitoring": "tsx --test src/routes/admin-monitoring.routes.test.ts",
     "test:admin-database-monitoring": "tsx --test src/routes/admin-database-monitoring.routes.test.ts",
     "test:system-logger": "tsx --test src/services/system-logger.service.test.ts",
-    "test:admin-system-logs": "tsx --test src/routes/admin-system-logs.routes.test.ts"
+    "test:admin-system-logs": "tsx --test src/routes/admin-system-logs.routes.test.ts",
+    "test:system-configuration": "tsx --test src/services/system-configuration.service.test.ts",
+    "test:admin-system-configuration": "tsx --test src/routes/admin-system-configuration.routes.test.ts"
   },
   "keywords": [],
   "author": "",
