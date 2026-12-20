@@ -12,6 +12,7 @@ type UserRole =
 interface AdminUser {
   id: string;
   email: string;
+  displayName: string | null;
   role: UserRole;
   isActive: boolean;
   personnelId: string | null;
@@ -33,6 +34,12 @@ interface PersonnelOption {
 
 interface UsersResponse {
   users: AdminUser[];
+  pagination: {
+    page: number;
+    pageSize: number;
+    total: number;
+    totalPages: number;
+  };
 }
 
 interface PersonnelResponse {
@@ -45,9 +52,8 @@ interface ApiErrorResponse {
   };
 }
 
-interface UserManagementData {
-  users: AdminUser[];
-  personnelOptions: PersonnelOption[];
+interface UserDetailsResponse {
+  user: AdminUser;
 }
 
 const API_URL = "/api/admin/users";
@@ -89,6 +95,10 @@ interface UserManagementPageProps {
   language: "tr" | "en";
 }
 
+const PAGE_SIZE = 20;
+
+type UserStatusFilter = "ALL" | "ACTIVE" | "INACTIVE";
+
 function UserManagementPage({ language }: UserManagementPageProps) {
   const { user: currentUser } = useAuth();
 
@@ -111,6 +121,29 @@ function UserManagementPage({ language }: UserManagementPageProps) {
 
   const [roleDrafts, setRoleDrafts] = useState<Record<string, UserRole>>({});
   const [personnelDrafts, setPersonnelDrafts] = useState<Record<string, string>>({});
+const [searchInput, setSearchInput] = useState("");
+const [search, setSearch] = useState("");
+
+const [roleFilter, setRoleFilter] =
+  useState<UserRole | "ALL">("ALL");
+
+const [statusFilter, setStatusFilter] =
+  useState<UserStatusFilter>("ALL");
+
+const [page, setPage] = useState(1);
+
+const [pagination, setPagination] = useState({
+  page: 1,
+  pageSize: PAGE_SIZE,
+  total: 0,
+  totalPages: 0,
+});
+
+const [selectedUser, setSelectedUser] =
+  useState<AdminUser | null>(null);
+
+const [detailLoading, setDetailLoading] = useState(false);
+const [detailError, setDetailError] = useState("");
 
   const tr = language === "tr";
 
@@ -132,6 +165,25 @@ function UserManagementPage({ language }: UserManagementPageProps) {
     create: tr ? "Hesap Oluştur" : "Create Account",
     creating: tr ? "Oluşturuluyor..." : "Creating...",
     listTitle: tr ? "Kullanıcı Hesapları" : "User Accounts",
+searchLabel: tr ? "Kullanıcı ara" : "Search users",
+searchPlaceholder: tr
+  ? "E-posta veya kullanıcı adı..."
+  : "Email or display name...",
+searchButton: tr ? "Ara" : "Search",
+roleFilter: tr ? "Role göre filtrele" : "Filter by role",
+statusFilter: tr ? "Hesap durumuna göre filtrele" : "Filter by status",
+allRoles: tr ? "Tüm roller" : "All roles",
+allStatuses: tr ? "Tüm hesaplar" : "All accounts",
+activeAccounts: tr ? "Aktif hesaplar" : "Active accounts",
+inactiveAccounts: tr ? "Pasif hesaplar" : "Inactive accounts",
+details: tr ? "Detaylar" : "Details",
+detailTitle: tr ? "Kullanıcı detayları" : "User details",
+createdAt: tr ? "Oluşturulma tarihi" : "Created at",
+updatedAt: tr ? "Son güncelleme" : "Last updated",
+close: tr ? "Kapat" : "Close",
+previousPage: tr ? "Önceki" : "Previous",
+nextPage: tr ? "Sonraki" : "Next",
+page: tr ? "Sayfa" : "Page",
     refresh: tr ? "Yenile" : "Refresh",
     account: tr ? "Hesap" : "Account",
     role: tr ? "Rol" : "Role",
@@ -162,74 +214,154 @@ function UserManagementPage({ language }: UserManagementPageProps) {
 },
   };
 
-  // Fetch data without updating React state.
-  // This function can safely be used by the initial effect.
-  const fetchData = useCallback(async (): Promise<UserManagementData> => {
+  const fetchUsers = useCallback(async (): Promise<UsersResponse> => {
+  const query = new URLSearchParams({
+    page: String(page),
+    pageSize: String(PAGE_SIZE),
+    role: roleFilter,
+    status: statusFilter,
+  });
+
+  if (search) {
+    query.set("search", search);
+  }
+
+  return apiRequest<UsersResponse>(`?${query.toString()}`);
+}, [page, roleFilter, search, statusFilter]);
+
+const loadData = useCallback(async () => {
+  setLoading(true);
+  setLoadError("");
+
+  try {
     const [userResult, personnelResult] = await Promise.all([
-      apiRequest<UsersResponse>(""),
+      fetchUsers(),
       apiRequest<PersonnelResponse>("/personnel-options"),
     ]);
 
-    return {
-      users: userResult.users,
-      personnelOptions: personnelResult.personnel,
-    };
-  }, []);
+    setUsers(userResult.users);
+    setPagination(userResult.pagination);
+    setPersonnelOptions(personnelResult.personnel);
+  } catch (error) {
+    setLoadError(
+      error instanceof Error
+        ? error.message
+        : "Could not load user accounts.",
+    );
+  } finally {
+    setLoading(false);
+  }
+}, [fetchUsers]);
 
-  // Reload data after a user action.
-  // State updates here are triggered by an event, not by the initial effect.
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setLoadError("");
+useEffect(() => {
+  let isActive = true;
 
-    try {
-      const data = await fetchData();
+  fetchUsers()
+    .then((result) => {
+      if (!isActive) return;
 
-      setUsers(data.users);
-      setPersonnelOptions(data.personnelOptions);
-    } catch (error) {
+      setUsers(result.users);
+      setPagination(result.pagination);
+      setLoadError("");
+    })
+    .catch((error: unknown) => {
+      if (!isActive) return;
+
       setLoadError(
         error instanceof Error
           ? error.message
           : "Could not load user accounts.",
       );
-    } finally {
-      setLoading(false);
-    }
-  }, [fetchData]);
+    })
+    .finally(() => {
+      if (isActive) {
+        setLoading(false);
+      }
+    });
 
-  // Initial data loading.
-  // State updates happen after the asynchronous request completes.
-  useEffect(() => {
-    let isActive = true;
+  return () => {
+    isActive = false;
+  };
+}, [fetchUsers]);
 
-    fetchData()
-      .then((data) => {
-        if (!isActive) return;
+useEffect(() => {
+  let isActive = true;
 
-        setUsers(data.users);
-        setPersonnelOptions(data.personnelOptions);
-        setLoadError("");
-      })
-      .catch((error: unknown) => {
-        if (!isActive) return;
+  apiRequest<PersonnelResponse>("/personnel-options")
+    .then((result) => {
+      if (isActive) {
+        setPersonnelOptions(result.personnel);
+      }
+    })
+    .catch((error: unknown) => {
+      if (!isActive) return;
 
-        setLoadError(
-          error instanceof Error
-            ? error.message
-            : "Could not load user accounts.",
-        );
-      })
-      .finally(() => {
-        if (isActive) {
-          setLoading(false);
-        }
-      });
+      setLoadError(
+        error instanceof Error
+          ? error.message
+          : "Could not load personnel options.",
+      );
+    });
 
-    return () => {
-      isActive = false;
-    };
-  }, [fetchData]);
+  return () => {
+    isActive = false;
+  };
+}, []);
+
+function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
+  event.preventDefault();
+
+  setLoading(true);
+  setPage(1);
+  setSearch(searchInput.trim());
+}
+
+function handleRoleFilterChange(value: UserRole | "ALL") {
+  setLoading(true);
+  setPage(1);
+  setRoleFilter(value);
+}
+
+function handleStatusFilterChange(value: UserStatusFilter) {
+  setLoading(true);
+  setPage(1);
+  setStatusFilter(value);
+}
+
+function handlePageChange(nextPage: number) {
+  if (
+    nextPage < 1 ||
+    nextPage > pagination.totalPages ||
+    nextPage === page
+  ) {
+    return;
+  }
+
+  setLoading(true);
+  setPage(nextPage);
+}
+
+async function handleViewDetails(userId: string) {
+  setSelectedUser(null);
+  setDetailError("");
+  setDetailLoading(true);
+
+  try {
+    const result = await apiRequest<UserDetailsResponse>(
+      `/${encodeURIComponent(userId)}`,
+    );
+
+    setSelectedUser(result.user);
+  } catch (error) {
+    setDetailError(
+      error instanceof Error
+        ? error.message
+        : "Could not load user details.",
+    );
+  } finally {
+    setDetailLoading(false);
+  }
+}
 
   async function handleCreateAccount(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -526,14 +658,72 @@ function UserManagementPage({ language }: UserManagementPageProps) {
       </section>
 
       <section className="user-management-card">
-        <div className="user-management-list-heading">
-          <div>
-            <h2>{text.listTitle}</h2>
-            <p>
-              {users.length} {tr ? "hesap" : "accounts"}
-            </p>
-          </div>
-        </div>
+<div className="user-management-list-heading">
+  <div>
+    <h2>{text.listTitle}</h2>
+    <p>
+      {pagination.total} {tr ? "hesap" : "accounts"}
+    </p>
+  </div>
+</div>
+
+<div className="user-management-filters">
+  <form
+    className="user-management-search"
+    onSubmit={handleSearchSubmit}
+  >
+    <input
+      type="search"
+      value={searchInput}
+      onChange={(event) => setSearchInput(event.target.value)}
+      placeholder={text.searchPlaceholder}
+      maxLength={120}
+      aria-label={text.searchLabel}
+    />
+    <button type="submit" disabled={loading}>
+      <i className="fa-solid fa-magnifying-glass" />
+      {text.searchButton}
+    </button>
+  </form>
+
+  <div className="user-management-filter">
+    <label htmlFor="user-role-filter">{text.roleFilter}</label>
+    <select
+      id="user-role-filter"
+      value={roleFilter}
+      disabled={loading}
+      onChange={(event) =>
+        handleRoleFilterChange(
+          event.target.value as UserRole | "ALL",
+        )
+      }
+    >
+      <option value="ALL">{text.allRoles}</option>
+      <option value="SYSTEM_ADMIN">SYSTEM_ADMIN</option>
+      <option value="OPERATIONS_ADMIN">OPERATIONS_ADMIN</option>
+      <option value="STAFF">STAFF</option>
+      <option value="PASSENGER">PASSENGER</option>
+    </select>
+  </div>
+
+  <div className="user-management-filter">
+    <label htmlFor="user-status-filter">{text.statusFilter}</label>
+    <select
+      id="user-status-filter"
+      value={statusFilter}
+      disabled={loading}
+      onChange={(event) =>
+        handleStatusFilterChange(
+          event.target.value as UserStatusFilter,
+        )
+      }
+    >
+      <option value="ALL">{text.allStatuses}</option>
+      <option value="ACTIVE">{text.activeAccounts}</option>
+      <option value="INACTIVE">{text.inactiveAccounts}</option>
+    </select>
+  </div>
+</div>
 
         {loading ? (
           <p className="user-management-empty">{text.loading}</p>
@@ -662,41 +852,50 @@ disabled={isBusy || isSelf || isProtectedSystemAdmin}                          o
                       </td>
 
                       <td>
-                        <div className="user-management-actions">
-                          <button
-                            type="button"
-                            className="user-management-save-button"
-                            disabled={
-  isBusy ||
-  isSelf ||
-  isProtectedSystemAdmin ||
-  (selectedRole === account.role &&
-    (selectedRole !== "STAFF" ||
-      selectedPersonnel === account.personnelId))
-}
-                            onClick={() => void handleRoleUpdate(account)}
-                          >
-                            {text.save}
-                          </button>
+  <div className="user-management-actions">
+    <button
+      type="button"
+      className="user-management-details-button"
+      disabled={detailLoading}
+      aria-label={`${text.details}: ${account.email}`}
+      onClick={() => void handleViewDetails(account.id)}
+    >
+      <i className="fa-solid fa-eye" />
+      {text.details}
+    </button>
 
-                          <button
-                            type="button"
-                            className={`user-management-status-button ${
-                              account.isActive ? "deactivate" : "activate"
-                            }`}
-disabled={
-  isBusy ||
-  isProtectedSystemAdmin ||
-  (isSelf && account.isActive)
-}
-                            onClick={() => void handleStatusToggle(account)}
-                          >
-                            {account.isActive
-                              ? text.deactivate
-                              : text.activate}
-                          </button>
-                        </div>
-                      </td>
+    <button
+      type="button"
+      className="user-management-save-button"
+      disabled={
+        isBusy ||
+        isSelf ||
+        isProtectedSystemAdmin ||
+        (selectedRole === account.role &&
+          (selectedRole !== "STAFF" ||
+            selectedPersonnel === account.personnelId))
+      }
+      onClick={() => void handleRoleUpdate(account)}
+    >
+      {text.save}
+    </button>
+
+    <button
+      type="button"
+      className={`user-management-status-button ${
+        account.isActive ? "deactivate" : "activate"
+      }`}
+      disabled={
+        isBusy ||
+        isProtectedSystemAdmin ||
+        (isSelf && account.isActive)
+      }
+      onClick={() => void handleStatusToggle(account)}
+    >
+      {account.isActive ? text.deactivate : text.activate}
+    </button>
+  </div>
+</td>
                     </tr>
                   );
                 })}
@@ -704,7 +903,112 @@ disabled={
             </table>
           </div>
         )}
+{pagination.totalPages > 0 && (
+  <div className="user-management-pagination">
+    <span>
+      {text.page} {pagination.page} / {pagination.totalPages}
+      {" · "}
+      {pagination.total} {tr ? "kayıt" : "records"}
+    </span>
+
+    <div>
+      <button
+        type="button"
+        disabled={loading || page <= 1}
+        onClick={() => handlePageChange(page - 1)}
+      >
+        {text.previousPage}
+      </button>
+
+      <button
+        type="button"
+        disabled={
+          loading ||
+          page >= pagination.totalPages
+        }
+        onClick={() => handlePageChange(page + 1)}
+      >
+        {text.nextPage}
+      </button>
+    </div>
+  </div>
+)}
       </section>
+{(detailLoading || detailError || selectedUser) && (
+  <div className="user-management-modal-backdrop">
+    <section
+      className="user-management-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="user-detail-title"
+    >
+      <header className="user-management-modal-heading">
+        <h2 id="user-detail-title">{text.detailTitle}</h2>
+
+        <button
+          type="button"
+          onClick={() => {
+            setSelectedUser(null);
+            setDetailError("");
+          }}
+        >
+          {text.close}
+        </button>
+      </header>
+
+      {detailLoading ? (
+        <p className="user-management-empty">{text.loading}</p>
+      ) : detailError ? (
+        <div className="user-management-notice error" role="alert">
+          {detailError}
+        </div>
+      ) : selectedUser ? (
+        <dl className="user-management-detail-list">
+          <div>
+            <dt>{text.account}</dt>
+            <dd>{selectedUser.displayName || selectedUser.email}</dd>
+          </div>
+
+          <div>
+            <dt>{text.email}</dt>
+            <dd>{selectedUser.email}</dd>
+          </div>
+
+          <div>
+            <dt>{text.role}</dt>
+            <dd>{text.roles[selectedUser.role]}</dd>
+          </div>
+
+          <div>
+            <dt>{text.status}</dt>
+            <dd>
+              {selectedUser.isActive ? text.active : text.inactive}
+            </dd>
+          </div>
+
+          <div>
+            <dt>{text.linkedPersonnel}</dt>
+            <dd>
+              {selectedUser.personnel
+                ? `${selectedUser.personnel.name} (${selectedUser.personnel.role})`
+                : "—"}
+            </dd>
+          </div>
+
+          <div>
+            <dt>{text.createdAt}</dt>
+            <dd>{formatDate(selectedUser.createdAt)}</dd>
+          </div>
+
+          <div>
+            <dt>{text.updatedAt}</dt>
+            <dd>{formatDate(selectedUser.updatedAt)}</dd>
+          </div>
+        </dl>
+      ) : null}
+    </section>
+  </div>
+)}
     </section>
   );
 }

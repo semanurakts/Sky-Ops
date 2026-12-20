@@ -19,6 +19,7 @@ type TestRole = "SYSTEM_ADMIN" | "STAFF" | "PASSENGER";
 
 interface TestAccount {
   id: string;
+  email: string;
   cookie: string;
   sessionId: string;
   token: string;
@@ -44,19 +45,25 @@ async function createTestAccount(
   role: TestRole,
   isActive = true,
 ): Promise<TestAccount> {
+  const email = `${role.toLowerCase()}-sessions-${randomUUID()}@example.test`;
+
   const user = await prisma.user.create({
     data: {
-      email: `${role.toLowerCase()}-sessions-${randomUUID()}@example.test`,
+      email,
       passwordHash: "integration-test-unused",
       role,
       isActive,
     },
-    select: { id: true },
+    select: {
+      id: true,
+      email: true,
+    },
   });
 
   createdUserIds.push(user.id);
 
   const session = await createSession(user.id);
+
   const storedSession = await prisma.session.findUnique({
     where: {
       tokenHash: hashSessionToken(session.token),
@@ -70,6 +77,7 @@ async function createTestAccount(
 
   return {
     id: user.id,
+    email: user.email,
     cookie: `${SESSION_COOKIE_NAME}=${session.token}`,
     sessionId: storedSession.id,
     token: session.token,
@@ -501,6 +509,42 @@ test("SYSTEM_ADMIN can revoke another user's active session", async () => {
   });
 
   assert.ok(session?.revokedAt);
+const auditEntry = await prisma.auditLog.findFirst({
+  where: {
+    action: "SESSION_REVOKED",
+    targetId: singleTarget.sessionId,
+  },
+  orderBy: {
+    createdAt: "desc",
+  },
+});
+
+assert.ok(auditEntry);
+
+assert.equal(auditEntry.actorUserId, admin.id);
+assert.equal(auditEntry.actorEmail, admin.email);
+assert.equal(auditEntry.actorSessionId, admin.sessionId);
+
+assert.equal(auditEntry.targetUserId, singleTarget.id);
+assert.equal(auditEntry.targetUserEmail, singleTarget.email);
+
+assert.equal(auditEntry.targetType, "SESSION");
+assert.equal(auditEntry.targetId, singleTarget.sessionId);
+
+const storedSession = await prisma.session.findUnique({
+  where: { id: singleTarget.sessionId },
+  select: {
+    createdAt: true,
+    expiresAt: true,
+  },
+});
+
+assert.ok(storedSession);
+
+assert.deepEqual(auditEntry.metadata, {
+  sessionCreatedAt: storedSession.createdAt.toISOString(),
+  sessionExpiresAt: storedSession.expiresAt.toISOString(),
+});
 });
 
 test("Already revoked sessions cannot be revoked again", async () => {
@@ -586,6 +630,32 @@ test("SYSTEM_ADMIN can revoke all active sessions of another user", async () => 
 
   assert.equal(sessions.length, 2);
   assert.ok(sessions.every((session) => session.revokedAt !== null));
+const auditEntry = await prisma.auditLog.findFirst({
+  where: {
+    action: "USER_SESSIONS_REVOKED",
+    targetUserId: bulkTarget.id,
+  },
+  orderBy: {
+    createdAt: "desc",
+  },
+});
+
+assert.ok(auditEntry);
+
+assert.equal(auditEntry.actorUserId, admin.id);
+assert.equal(auditEntry.actorEmail, admin.email);
+assert.equal(auditEntry.actorSessionId, admin.sessionId);
+
+assert.equal(auditEntry.targetUserId, bulkTarget.id);
+assert.equal(auditEntry.targetUserEmail, bulkTarget.email);
+
+assert.equal(auditEntry.targetType, "USER");
+assert.equal(auditEntry.targetId, bulkTarget.id);
+
+assert.deepEqual(auditEntry.metadata, {
+  revokedSessionCount: 2,
+  currentSessionPreserved: false,
+});
 });
 
 test("Bulk revocation does not revoke sessions of inactive accounts", async () => {

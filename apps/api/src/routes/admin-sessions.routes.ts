@@ -4,6 +4,7 @@ import type { Prisma } from "../generated/prisma/client.js";
 
 import { prisma } from "../lib/prisma.js";
 import { requireTrustedOrigin } from "../middleware/origin.middleware.js";
+import { writeAuditLog } from "../services/audit.service.js";
 
 const router = Router();
 
@@ -254,12 +255,15 @@ router.get("/sessions/:id", async (req, res, next) => {
 
 // DELETE /admin/sessions/:id
 // Revoke one active session. The current administrator session is protected.
+// DELETE /admin/sessions/:id
+// Revoke one active session. The current administrator session is protected.
 router.delete(
   "/sessions/:id",
   requireTrustedOrigin,
   async (req, res, next) => {
     try {
       const id = getSingleValue(req.params.id);
+      const actor = req.auth?.user;
       const currentSessionId = req.auth?.sessionId;
 
       if (!id || !UUID_PATTERN.test(id)) {
@@ -271,7 +275,7 @@ router.delete(
         });
       }
 
-      if (!currentSessionId) {
+      if (!actor || !currentSessionId) {
         return res.status(401).json({
           error: {
             code: "UNAUTHENTICATED",
@@ -289,19 +293,70 @@ router.delete(
         });
       }
 
-      const existing = await prisma.session.findUnique({
-        where: { id },
-        select: {
-          id: true,
-          expiresAt: true,
-          revokedAt: true,
-          user: {
-            select: { isActive: true },
+      const now = new Date();
+
+      const result = await prisma.$transaction(async (tx) => {
+        const existing = await tx.session.findUnique({
+          where: { id },
+          select: SESSION_SELECT,
+        });
+
+        if (!existing) {
+          return { kind: "NOT_FOUND" } as const;
+        }
+
+        if (
+          existing.revokedAt !== null ||
+          existing.expiresAt <= now ||
+          !existing.user.isActive
+        ) {
+          return { kind: "NOT_ACTIVE" } as const;
+        }
+
+        const updated = await tx.session.updateMany({
+          where: {
+            id,
+            revokedAt: null,
+            expiresAt: { gt: now },
+            user: { is: { isActive: true } },
           },
-        },
+          data: {
+            revokedAt: now,
+          },
+        });
+
+        if (updated.count !== 1) {
+          return { kind: "NOT_ACTIVE" } as const;
+        }
+
+        await writeAuditLog({
+          tx,
+          actorUserId: actor.id,
+          actorEmail: actor.email,
+          actorSessionId: currentSessionId,
+          targetUserId: existing.user.id,
+          targetUserEmail: existing.user.email,
+          action: "SESSION_REVOKED",
+          targetType: "SESSION",
+          targetId: existing.id,
+          metadata: {
+            sessionCreatedAt: existing.createdAt.toISOString(),
+            sessionExpiresAt: existing.expiresAt.toISOString(),
+          },
+        });
+
+        const updatedSession = await tx.session.findUnique({
+          where: { id },
+          select: SESSION_SELECT,
+        });
+
+        return {
+          kind: "REVOKED",
+          session: updatedSession,
+        } as const;
       });
 
-      if (!existing) {
+      if (result.kind === "NOT_FOUND") {
         return res.status(404).json({
           error: {
             code: "SESSION_NOT_FOUND",
@@ -310,13 +365,7 @@ router.delete(
         });
       }
 
-      const now = new Date();
-
-      if (
-        existing.revokedAt !== null ||
-        existing.expiresAt <= now ||
-        !existing.user.isActive
-      ) {
+      if (result.kind === "NOT_ACTIVE") {
         return res.status(409).json({
           error: {
             code: "SESSION_NOT_ACTIVE",
@@ -325,39 +374,13 @@ router.delete(
         });
       }
 
-      const result = await prisma.session.updateMany({
-        where: {
-          id,
-          revokedAt: null,
-          expiresAt: { gt: now },
-          user: { is: { isActive: true } },
-        },
-        data: {
-          revokedAt: now,
-        },
-      });
-
-      if (result.count !== 1) {
-        return res.status(409).json({
-          error: {
-            code: "SESSION_NOT_ACTIVE",
-            message: "The session is no longer active.",
-          },
-        });
-      }
-
-      const updatedSession = await prisma.session.findUnique({
-        where: { id },
-        select: SESSION_SELECT,
-      });
-
       res.setHeader("Cache-Control", "no-store");
 
       return res.status(200).json({
         revoked: true,
-        session: updatedSession
+        session: result.session
           ? {
-              ...updatedSession,
+              ...result.session,
               status: "REVOKED",
               isCurrent: false,
             }
@@ -378,8 +401,8 @@ router.delete(
   async (req, res, next) => {
     try {
       const userId = getSingleValue(req.params.userId);
+      const actor = req.auth?.user;
       const currentSessionId = req.auth?.sessionId;
-      const actorUserId = req.auth?.user.id;
 
       if (!userId || !UUID_PATTERN.test(userId)) {
         return res.status(400).json({
@@ -390,7 +413,7 @@ router.delete(
         });
       }
 
-      if (!currentSessionId || !actorUserId) {
+      if (!actor || !currentSessionId) {
         return res.status(401).json({
           error: {
             code: "UNAUTHENTICATED",
@@ -399,12 +422,60 @@ router.delete(
         });
       }
 
-      const user = await prisma.user.findUnique({
-        where: { id: userId },
-        select: { id: true },
+      const now = new Date();
+
+      const result = await prisma.$transaction(async (tx) => {
+        const user = await tx.user.findUnique({
+          where: { id: userId },
+          select: {
+            id: true,
+            email: true,
+          },
+        });
+
+        if (!user) {
+          return { kind: "NOT_FOUND" } as const;
+        }
+
+        const revokedSessions = await tx.session.updateMany({
+          where: {
+            userId,
+            id: { not: currentSessionId },
+            revokedAt: null,
+            expiresAt: { gt: now },
+            user: {
+              is: { isActive: true },
+            },
+          },
+          data: {
+            revokedAt: now,
+          },
+        });
+
+        await writeAuditLog({
+          tx,
+          actorUserId: actor.id,
+          actorEmail: actor.email,
+          actorSessionId: currentSessionId,
+          targetUserId: user.id,
+          targetUserEmail: user.email,
+          action: "USER_SESSIONS_REVOKED",
+          targetType: "USER",
+          targetId: user.id,
+          metadata: {
+            revokedSessionCount: revokedSessions.count,
+            currentSessionPreserved: userId === actor.id,
+          },
+        });
+
+        return {
+          kind: "UPDATED",
+          userId: user.id,
+          revokedCount: revokedSessions.count,
+        } as const;
       });
 
-      if (!user) {
+      if (result.kind === "NOT_FOUND") {
         return res.status(404).json({
           error: {
             code: "USER_NOT_FOUND",
@@ -413,27 +484,12 @@ router.delete(
         });
       }
 
-      const now = new Date();
-
-      const result = await prisma.session.updateMany({
-where: {
-  userId,
-  id: { not: currentSessionId },
-  revokedAt: null,
-  expiresAt: { gt: now },
-  user: { is: { isActive: true } },
-},
-        data: {
-          revokedAt: now,
-        },
-      });
-
       res.setHeader("Cache-Control", "no-store");
 
       return res.status(200).json({
-        userId,
-        revokedCount: result.count,
-        currentSessionPreserved: userId === actorUserId,
+        userId: result.userId,
+        revokedCount: result.revokedCount,
+        currentSessionPreserved: userId === actor.id,
       });
     } catch (error) {
       next(error);

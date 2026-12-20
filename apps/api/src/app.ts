@@ -23,6 +23,7 @@ import reportsRouter from "./routes/reports.routes.js";
 import archiveRouter from "./routes/archive.routes.js";
 import passengerRouter from "./routes/passenger.routes.js";
 import adminSessionsRouter from "./routes/admin-sessions.routes.js";
+import adminAuditLogsRouter from "./routes/admin-audit-logs.routes.js";
 
 const app = express();
 
@@ -95,6 +96,13 @@ app.use(
   requireSession,
   requireRole("SYSTEM_ADMIN"),
   adminUsersRouter,
+);
+
+app.use(
+  "/admin/audit-logs",
+  requireSession,
+  requireRole("SYSTEM_ADMIN"),
+  adminAuditLogsRouter,
 );
 
 // Session management.

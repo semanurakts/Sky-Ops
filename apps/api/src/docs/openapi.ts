@@ -447,6 +447,76 @@ const openApiDocument = {
         },
         required: ["sessions", "pagination"],
       },
+      AdminAuditLog: {
+        type: "object",
+        properties: {
+          id: { type: "string", format: "uuid" },
+          actorUserId: { type: "string", format: "uuid" },
+          actorEmail: { type: "string", format: "email" },
+          actorSessionId: {
+            type: "string",
+            format: "uuid",
+            nullable: true,
+          },
+          targetUserId: { type: "string", format: "uuid" },
+          targetUserEmail: { type: "string", format: "email" },
+          action: {
+            type: "string",
+            enum: [
+              "USER_CREATED",
+              "USER_ROLE_CHANGED",
+              "USER_ACTIVATED",
+              "USER_DEACTIVATED",
+              "SESSION_REVOKED",
+              "USER_SESSIONS_REVOKED",
+            ],
+          },
+          targetType: {
+            type: "string",
+            enum: ["USER", "SESSION"],
+          },
+          targetId: { type: "string", format: "uuid" },
+          metadata: {
+            type: "object",
+            nullable: true,
+            additionalProperties: true,
+          },
+          createdAt: { type: "string", format: "date-time" },
+        },
+        required: [
+          "id",
+          "actorUserId",
+          "actorEmail",
+          "actorSessionId",
+          "targetUserId",
+          "targetUserEmail",
+          "action",
+          "targetType",
+          "targetId",
+          "metadata",
+          "createdAt",
+        ],
+      },
+      AdminAuditLogsResponse: {
+        type: "object",
+        properties: {
+          logs: {
+            type: "array",
+            items: { $ref: "#/components/schemas/AdminAuditLog" },
+          },
+          pagination: {
+            type: "object",
+            properties: {
+              page: { type: "integer" },
+              pageSize: { type: "integer" },
+              total: { type: "integer" },
+              totalPages: { type: "integer" },
+            },
+            required: ["page", "pageSize", "total", "totalPages"],
+          },
+        },
+        required: ["logs", "pagination"],
+      },
       AdminSessionResponse: {
         type: "object",
         properties: {
@@ -3136,6 +3206,96 @@ flightPerformance: {
             description: "SYSTEM_ADMIN role required or untrusted Origin",
           },
           "404": { description: "User not found" },
+        },
+      },
+    },
+
+    "/admin/audit-logs": {
+      get: {
+        tags: ["Admin"],
+        summary: "List audit logs",
+        description:
+          "Read-only audit log listing. Requires SYSTEM_ADMIN access. Results are ordered by creation time, newest first. Passwords and session tokens are never returned.",
+        security: [{ sessionCookie: [] }],
+        parameters: [
+          {
+            name: "action",
+            in: "query",
+            required: false,
+            schema: {
+              type: "string",
+              enum: [
+                "USER_CREATED",
+                "USER_ROLE_CHANGED",
+                "USER_ACTIVATED",
+                "USER_DEACTIVATED",
+                "SESSION_REVOKED",
+                "USER_SESSIONS_REVOKED",
+              ],
+            },
+          },
+          {
+            name: "actorUserId",
+            in: "query",
+            required: false,
+            schema: { type: "string", format: "uuid" },
+          },
+          {
+            name: "targetUserId",
+            in: "query",
+            required: false,
+            schema: { type: "string", format: "uuid" },
+          },
+          {
+            name: "from",
+            in: "query",
+            required: false,
+            description: "Inclusive start date and time in ISO 8601 format.",
+            schema: { type: "string", format: "date-time" },
+          },
+          {
+            name: "to",
+            in: "query",
+            required: false,
+            description: "Inclusive end date and time in ISO 8601 format.",
+            schema: { type: "string", format: "date-time" },
+          },
+          {
+            name: "page",
+            in: "query",
+            required: false,
+            schema: {
+              type: "integer",
+              minimum: 1,
+              default: 1,
+            },
+          },
+          {
+            name: "pageSize",
+            in: "query",
+            required: false,
+            schema: {
+              type: "integer",
+              minimum: 1,
+              maximum: 100,
+              default: 20,
+            },
+          },
+        ],
+        responses: {
+          "200": {
+            description: "Audit log records",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/AdminAuditLogsResponse",
+                },
+              },
+            },
+          },
+          "400": { description: "Invalid filter or pagination parameters" },
+          "401": { description: "Authentication required" },
+          "403": { description: "SYSTEM_ADMIN role required" },
         },
       },
     },
