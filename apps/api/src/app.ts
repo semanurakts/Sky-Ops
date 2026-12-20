@@ -24,9 +24,17 @@ import archiveRouter from "./routes/archive.routes.js";
 import passengerRouter from "./routes/passenger.routes.js";
 import adminSessionsRouter from "./routes/admin-sessions.routes.js";
 import adminAuditLogsRouter from "./routes/admin-audit-logs.routes.js";
+import adminSystemLogsRouter from "./routes/admin-system-logs.routes.js";
+
 import adminMonitoringRouter from "./routes/admin-monitoring.routes.js";
 import { performance } from "node:perf_hooks";
 import { recordApiRequest } from "./services/monitoring.service.js";
+
+import { randomUUID } from "node:crypto";
+import {
+  logSystemError,
+  logSystemWarn,
+} from "./services/system-logger.service.js";
 
 const app = express();
 
@@ -41,14 +49,44 @@ app.use(cookieParser());
 // Limit JSON request body size.
 app.use(express.json({ limit: "1mb" }));
 
-// Record API request duration and HTTP status codes for monitoring.
+// Track API requests and record relevant system events.
 app.use((req, res, next) => {
   const startedAt = performance.now();
+  const requestId = randomUUID();
+
+  res.locals.requestId = requestId;
+  res.setHeader("X-Request-ID", requestId);
 
   res.once("finish", () => {
     const durationMs = performance.now() - startedAt;
 
     recordApiRequest(durationMs, res.statusCode);
+
+    const logContext = {
+      requestId,
+      method: req.method,
+      path: req.path,
+      statusCode: res.statusCode,
+      durationMs,
+    };
+
+    if (res.statusCode >= 500) {
+      if (!res.locals.systemErrorLogged) {
+        void logSystemError(
+          "HTTP",
+          "API request completed with server error",
+          logContext,
+        );
+      }
+    } else if (res.statusCode === 403 || res.statusCode === 429) {
+      void logSystemWarn(
+        "HTTP",
+        res.statusCode === 403
+          ? "API request denied"
+          : "API rate limit exceeded",
+        logContext,
+      );
+    }
   });
 
   next();
@@ -119,6 +157,13 @@ app.use(
   requireSession,
   requireRole("SYSTEM_ADMIN"),
   adminAuditLogsRouter,
+);
+
+app.use(
+  "/admin/system-logs",
+  requireSession,
+  requireRole("SYSTEM_ADMIN"),
+  adminSystemLogsRouter,
 );
 
 app.use(
@@ -239,11 +284,30 @@ app.use((_req, res) => {
 
 const errorHandler: ErrorRequestHandler = (
   error,
-  _req,
+  req,
   res,
   next,
 ) => {
-  console.error(error);
+  res.locals.systemErrorLogged = true;
+
+  void logSystemError(
+    "API",
+    error instanceof Error
+      ? error.message
+      : "Unhandled API error",
+    {
+      requestId: res.locals.requestId,
+      method: req.method,
+      path: req.path,
+      statusCode: 500,
+      metadata: {
+        errorName:
+          error instanceof Error
+            ? error.name
+            : "UnknownError",
+      },
+    },
+  );
 
   if (res.headersSent) {
     next(error);

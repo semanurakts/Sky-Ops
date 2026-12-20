@@ -719,6 +719,66 @@ const openApiDocument = {
         },
         required: ["logs", "pagination"],
       },
+
+      AdminSystemLog: {
+        type: "object",
+        properties: {
+          id: { type: "string", format: "uuid" },
+          level: {
+            type: "string",
+            enum: ["INFO", "WARN", "ERROR"],
+          },
+          source: { type: "string" },
+          message: { type: "string" },
+          requestId: { type: "string", nullable: true },
+          method: { type: "string", nullable: true },
+          path: { type: "string", nullable: true },
+          statusCode: { type: "integer", nullable: true },
+          durationMs: { type: "number", nullable: true },
+          metadata: {
+            type: "object",
+            nullable: true,
+            additionalProperties: true,
+          },
+          createdAt: { type: "string", format: "date-time" },
+        },
+        required: [
+          "id",
+          "level",
+          "source",
+          "message",
+          "requestId",
+          "method",
+          "path",
+          "statusCode",
+          "durationMs",
+          "metadata",
+          "createdAt",
+        ],
+      },
+      AdminSystemLogsResponse: {
+        type: "object",
+        properties: {
+          logs: {
+            type: "array",
+            items: {
+              $ref: "#/components/schemas/AdminSystemLog",
+            },
+          },
+          pagination: {
+            type: "object",
+            properties: {
+              page: { type: "integer" },
+              pageSize: { type: "integer" },
+              total: { type: "integer" },
+              totalPages: { type: "integer" },
+            },
+            required: ["page", "pageSize", "total", "totalPages"],
+          },
+        },
+        required: ["logs", "pagination"],
+      },
+
       AdminSessionResponse: {
         type: "object",
         properties: {
@@ -3459,6 +3519,120 @@ flightPerformance: {
                 },
               },
             },
+          },
+          "401": {
+            description: "Authentication required",
+          },
+          "403": {
+            description: "SYSTEM_ADMIN role required",
+          },
+          "500": {
+            description: "Internal server error",
+          },
+        },
+      },
+    },
+
+    "/admin/system-logs": {
+      get: {
+        tags: ["Admin"],
+        summary: "List system logs",
+        description:
+          "Read-only system log listing. Requires SYSTEM_ADMIN access. Supports filtering by severity, source, text, HTTP status code and date range. Results are ordered by creation time, newest first. Sensitive values are redacted before persistence.",
+        security: [{ sessionCookie: [] }],
+        parameters: [
+          {
+            name: "level",
+            in: "query",
+            required: false,
+            schema: {
+              type: "string",
+              enum: ["INFO", "WARN", "ERROR"],
+            },
+          },
+          {
+            name: "source",
+            in: "query",
+            required: false,
+            schema: {
+              type: "string",
+              maxLength: 120,
+            },
+          },
+          {
+            name: "search",
+            in: "query",
+            required: false,
+            schema: {
+              type: "string",
+              maxLength: 200,
+            },
+          },
+          {
+            name: "statusCode",
+            in: "query",
+            required: false,
+            schema: {
+              type: "integer",
+              minimum: 100,
+              maximum: 599,
+            },
+          },
+          {
+            name: "from",
+            in: "query",
+            required: false,
+            description: "Inclusive start date and time in ISO 8601 format.",
+            schema: {
+              type: "string",
+              format: "date-time",
+            },
+          },
+          {
+            name: "to",
+            in: "query",
+            required: false,
+            description: "Inclusive end date and time in ISO 8601 format.",
+            schema: {
+              type: "string",
+              format: "date-time",
+            },
+          },
+          {
+            name: "page",
+            in: "query",
+            required: false,
+            schema: {
+              type: "integer",
+              minimum: 1,
+              default: 1,
+            },
+          },
+          {
+            name: "pageSize",
+            in: "query",
+            required: false,
+            schema: {
+              type: "integer",
+              minimum: 1,
+              maximum: 100,
+              default: 20,
+            },
+          },
+        ],
+        responses: {
+          "200": {
+            description: "System log records",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/AdminSystemLogsResponse",
+                },
+              },
+            },
+          },
+          "400": {
+            description: "Invalid filter or pagination parameters",
           },
           "401": {
             description: "Authentication required",

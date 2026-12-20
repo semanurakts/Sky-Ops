@@ -5,6 +5,7 @@ import SessionManagementPage from "./sessions/SessionManagementPage";
 import AuditLogsPage from "./audit-logs/AuditLogsPage";
 import ApiMonitoringPage from "./api-monitoring/ApiMonitoringPage";
 import DatabaseMonitoringPage from "./database-monitoring/DatabaseMonitoringPage";
+import SystemLogsPage from "./SystemLogsPage";
 import "./SystemAdminPage.css";
 
 type SystemAdminLanguage = "tr" | "en";
@@ -115,7 +116,7 @@ const navigation: NavigationItem[] = [
   {
     id: "logs",
     icon: "fa-solid fa-file-lines",
-    available: false,
+    available: true,
     label: {
       tr: "Sistem Logları",
       en: "System Logs",
@@ -293,6 +294,8 @@ function SystemAdminPage() {
             <DatabaseMonitoringPage language={language} />
           ) : activeSection === "audit" ? (
             <AuditLogsPage language={language} />
+          ) : activeSection === "logs" ? (
+            <SystemLogsPage language={language} />
           ) : (
             <>
               <section className="system-admin-welcome">
