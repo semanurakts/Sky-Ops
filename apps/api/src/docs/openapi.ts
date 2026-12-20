@@ -277,6 +277,133 @@ const openApiDocument = {
           "recentErrors",
         ],
       },
+
+      DatabaseMonitoringResponse: {
+        type: "object",
+        properties: {
+          status: {
+            type: "string",
+            enum: ["healthy", "degraded", "unavailable"],
+          },
+          checkedAt: { type: "string", format: "date-time" },
+          database: {
+            type: "object",
+            properties: {
+              status: {
+                type: "string",
+                enum: ["connected", "disconnected"],
+              },
+              name: { type: "string", nullable: true },
+              postgresVersion: { type: "string", nullable: true },
+              databaseSizeBytes: { type: "string", nullable: true },
+              totalConnections: { type: "integer", nullable: true },
+              activeConnections: { type: "integer", nullable: true },
+              maxConnections: { type: "integer", nullable: true },
+              responseTimeMs: { type: "number", nullable: true },
+            },
+            required: [
+              "status",
+              "name",
+              "postgresVersion",
+              "databaseSizeBytes",
+              "totalConnections",
+              "activeConnections",
+              "maxConnections",
+              "responseTimeMs",
+            ],
+          },
+          migrations: {
+            type: "object",
+            properties: {
+              status: {
+                type: "string",
+                enum: ["up_to_date", "pending", "failed", "unavailable"],
+              },
+              localCount: { type: "integer", nullable: true },
+              appliedCount: { type: "integer", nullable: true },
+              pendingCount: { type: "integer", nullable: true },
+              failedCount: { type: "integer", nullable: true },
+              rolledBackCount: { type: "integer", nullable: true },
+              latestApplied: {
+                type: "object",
+                nullable: true,
+                properties: {
+                  name: { type: "string" },
+                  finishedAt: { type: "string", format: "date-time" },
+                },
+                required: ["name", "finishedAt"],
+              },
+              recent: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    name: { type: "string" },
+                    status: {
+                      type: "string",
+                      enum: ["applied", "failed", "rolled_back"],
+                    },
+                    startedAt: { type: "string", format: "date-time" },
+                    finishedAt: {
+                      type: "string",
+                      format: "date-time",
+                      nullable: true,
+                    },
+                    appliedStepsCount: { type: "integer" },
+                  },
+                  required: [
+                    "name",
+                    "status",
+                    "startedAt",
+                    "finishedAt",
+                    "appliedStepsCount",
+                  ],
+                },
+              },
+              error: { type: "string", nullable: true },
+            },
+            required: [
+              "status",
+              "localCount",
+              "appliedCount",
+              "pendingCount",
+              "failedCount",
+              "rolledBackCount",
+              "latestApplied",
+              "recent",
+              "error",
+            ],
+          },
+          backup: {
+            type: "object",
+            properties: {
+              status: {
+                type: "string",
+                enum: ["not_configured"],
+              },
+              message: { type: "string" },
+            },
+            required: ["status", "message"],
+          },
+          errors: {
+            type: "object",
+            properties: {
+              database: { type: "string", nullable: true },
+              migrations: { type: "string", nullable: true },
+            },
+            required: ["database", "migrations"],
+          },
+        },
+        required: [
+          "status",
+          "checkedAt",
+          "database",
+          "migrations",
+          "backup",
+          "errors",
+        ],
+      },
+
       PilotSummary: {
         type: "object",
         nullable: true,
@@ -3314,6 +3441,38 @@ flightPerformance: {
         },
       },
     },
+
+    "/admin/monitoring/database": {
+      get: {
+        tags: ["Admin"],
+        summary: "Get database monitoring details",
+        description:
+          "Returns PostgreSQL connection and database size metrics, migration status, recent migration history, and backup configuration status. Requires SYSTEM_ADMIN access.",
+        security: [{ sessionCookie: [] }],
+        responses: {
+          "200": {
+            description: "Database monitoring details",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/DatabaseMonitoringResponse",
+                },
+              },
+            },
+          },
+          "401": {
+            description: "Authentication required",
+          },
+          "403": {
+            description: "SYSTEM_ADMIN role required",
+          },
+          "500": {
+            description: "Internal server error",
+          },
+        },
+      },
+    },
+
 
     "/admin/audit-logs": {
       get: {

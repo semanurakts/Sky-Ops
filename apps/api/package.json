@@ -23,7 +23,8 @@
     "test:aircraft-schedule": "tsx --test src/services/aircraft-schedule.service.test.ts",
     "test:admin-sessions": "tsx --test src/routes/admin-sessions.routes.test.ts",
     "test:admin-audit-logs": "tsx --test src/routes/admin-audit-logs.routes.test.ts",
-    "test:admin-monitoring": "tsx --test src/routes/admin-monitoring.routes.test.ts"
+    "test:admin-monitoring": "tsx --test src/routes/admin-monitoring.routes.test.ts",
+    "test:admin-database-monitoring": "tsx --test src/routes/admin-database-monitoring.routes.test.ts"
   },
   "keywords": [],
   "author": "",

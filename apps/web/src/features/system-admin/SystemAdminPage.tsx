@@ -4,6 +4,7 @@ import UserManagementPage from "./users/UserManagementPage";
 import SessionManagementPage from "./sessions/SessionManagementPage";
 import AuditLogsPage from "./audit-logs/AuditLogsPage";
 import ApiMonitoringPage from "./api-monitoring/ApiMonitoringPage";
+import DatabaseMonitoringPage from "./database-monitoring/DatabaseMonitoringPage";
 import "./SystemAdminPage.css";
 
 type SystemAdminLanguage = "tr" | "en";
@@ -88,7 +89,7 @@ const navigation: NavigationItem[] = [
   {
     id: "database",
     icon: "fa-solid fa-database",
-    available: false,
+    available: true,
     label: {
       tr: "Veritabanı",
       en: "Database Monitoring",
@@ -288,6 +289,8 @@ function SystemAdminPage() {
             <SessionManagementPage language={language} />
           ) : activeSection === "api" ? (
             <ApiMonitoringPage language={language} />
+          ) : activeSection === "database" ? (
+            <DatabaseMonitoringPage language={language} />
           ) : activeSection === "audit" ? (
             <AuditLogsPage language={language} />
           ) : (

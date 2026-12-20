@@ -1,3 +1,4 @@
+
 import { Router } from "express";
 import { performance } from "node:perf_hooks";
 
@@ -6,11 +7,12 @@ import {
   getApiMonitoringMetrics,
   recordServiceError,
 } from "../services/monitoring.service.js";
+import { getDatabaseMonitoringSnapshot } from "../services/database-monitoring.service.js";
 
 const router = Router();
 
 // GET /admin/monitoring/api
-// Returns API and database health metrics.
+// Returns API and basic database health metrics.
 router.get("/api", async (_req, res, next) => {
   const checkedAt = new Date().toISOString();
   const databaseStartedAt = performance.now();
@@ -29,10 +31,7 @@ router.get("/api", async (_req, res, next) => {
   } catch {
     databaseStatus = "disconnected";
 
-    recordServiceError(
-      "DATABASE_UNAVAILABLE",
-      503,
-    );
+    recordServiceError("DATABASE_UNAVAILABLE", 503);
   }
 
   try {
@@ -67,6 +66,20 @@ router.get("/api", async (_req, res, next) => {
       },
       recentErrors: metrics.recentErrors,
     });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// GET /admin/monitoring/database
+// Returns detailed PostgreSQL, migration, and backup monitoring data.
+router.get("/database", async (_req, res, next) => {
+  try {
+    const snapshot = await getDatabaseMonitoringSnapshot();
+
+    res.setHeader("Cache-Control", "no-store");
+
+    return res.status(200).json(snapshot);
   } catch (error) {
     next(error);
   }
