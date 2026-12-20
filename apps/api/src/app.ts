@@ -24,6 +24,9 @@ import archiveRouter from "./routes/archive.routes.js";
 import passengerRouter from "./routes/passenger.routes.js";
 import adminSessionsRouter from "./routes/admin-sessions.routes.js";
 import adminAuditLogsRouter from "./routes/admin-audit-logs.routes.js";
+import adminMonitoringRouter from "./routes/admin-monitoring.routes.js";
+import { performance } from "node:perf_hooks";
+import { recordApiRequest } from "./services/monitoring.service.js";
 
 const app = express();
 
@@ -37,6 +40,19 @@ app.use(cookieParser());
 
 // Limit JSON request body size.
 app.use(express.json({ limit: "1mb" }));
+
+// Record API request duration and HTTP status codes for monitoring.
+app.use((req, res, next) => {
+  const startedAt = performance.now();
+
+  res.once("finish", () => {
+    const durationMs = performance.now() - startedAt;
+
+    recordApiRequest(durationMs, res.statusCode);
+  });
+
+  next();
+});
 
 // In production, only authenticated SYSTEM_ADMIN users can access API docs.
 // In development, docs are available without authentication.
@@ -103,6 +119,13 @@ app.use(
   requireSession,
   requireRole("SYSTEM_ADMIN"),
   adminAuditLogsRouter,
+);
+
+app.use(
+  "/admin/monitoring",
+  requireSession,
+  requireRole("SYSTEM_ADMIN"),
+  adminMonitoringRouter,
 );
 
 // Session management.

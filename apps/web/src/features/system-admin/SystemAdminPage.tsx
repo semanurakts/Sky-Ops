@@ -3,6 +3,7 @@ import { useAuth } from "../auth/useAuth";
 import UserManagementPage from "./users/UserManagementPage";
 import SessionManagementPage from "./sessions/SessionManagementPage";
 import AuditLogsPage from "./audit-logs/AuditLogsPage";
+import ApiMonitoringPage from "./api-monitoring/ApiMonitoringPage";
 import "./SystemAdminPage.css";
 
 type SystemAdminLanguage = "tr" | "en";
@@ -74,7 +75,7 @@ const navigation: NavigationItem[] = [
   {
     id: "api",
     icon: "fa-solid fa-server",
-    available: false,
+    available: true,
     label: {
       tr: "API İzleme",
       en: "API Monitoring",
@@ -285,6 +286,8 @@ function SystemAdminPage() {
             <UserManagementPage language={language} />
           ) : activeSection === "sessions" ? (
             <SessionManagementPage language={language} />
+          ) : activeSection === "api" ? (
+            <ApiMonitoringPage language={language} />
           ) : activeSection === "audit" ? (
             <AuditLogsPage language={language} />
           ) : (
