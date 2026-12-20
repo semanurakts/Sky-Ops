@@ -1,0 +1,470 @@
+
+.database-monitoring {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+}
+
+.database-monitoring-heading,
+.database-monitoring-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.database-monitoring-heading h1 {
+  margin: 0;
+  color: #1e293b;
+  font-size: 23px;
+  font-weight: 800;
+}
+
+.database-monitoring-heading p,
+.database-monitoring-section-heading p {
+  margin: 6px 0 0;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.database-monitoring-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  background: #fff;
+  color: #334155;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.database-monitoring-refresh:hover {
+  background: #f8fafc;
+}
+
+.database-monitoring-refresh:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.database-monitoring-card {
+  min-width: 0;
+  padding: 24px;
+  border: 1px solid #e2e8f0;
+  border-radius: 15px;
+  background: #fff;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+}
+
+.database-monitoring-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 180px;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.database-monitoring-status-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.database-monitoring-status-card {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  min-width: 0;
+  padding: 21px;
+  border: 1px solid #e2e8f0;
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.04);
+}
+
+.database-monitoring-status-card > div:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.database-monitoring-status-card span {
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.database-monitoring-status-card strong {
+  color: #1e293b;
+  font-size: 16px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.database-monitoring-card-icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 45px;
+  height: 45px;
+  border-radius: 11px;
+  font-size: 17px;
+}
+
+.database-monitoring-card-icon.green {
+  background: #ecfdf5;
+  color: #059669;
+}
+
+.database-monitoring-card-icon.red {
+  background: #fef2f2;
+  color: #dc2626;
+}
+
+.database-monitoring-card-icon.purple {
+  background: #f5f3ff;
+  color: #7c3aed;
+}
+
+.database-monitoring-card-icon.orange {
+  background: #fff7ed;
+  color: #ea580c;
+}
+
+.database-monitoring-status {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 5px 10px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.database-monitoring-status.healthy {
+  background: #ecfdf5;
+  color: #059669;
+}
+
+.database-monitoring-status.degraded {
+  background: #fff7ed;
+  color: #c2410c;
+}
+
+.database-monitoring-status.unavailable {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.database-monitoring-section-heading {
+  margin-bottom: 20px;
+}
+
+.database-monitoring-section-heading h2 {
+  margin: 0;
+  color: #1e293b;
+  font-size: 16px;
+  font-weight: 750;
+}
+
+.database-monitoring-heading-icon {
+  flex-shrink: 0;
+  color: #94a3b8;
+  font-size: 20px;
+}
+
+.database-monitoring-info-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+}
+
+.database-monitoring-info-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  background: #f8fafc;
+}
+
+.database-monitoring-info-grid span,
+.database-monitoring-latest span {
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.database-monitoring-info-grid strong,
+.database-monitoring-latest strong {
+  color: #1e293b;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.database-monitoring-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.database-monitoring-metric-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  min-height: 115px;
+  padding: 19px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.04);
+}
+
+.database-monitoring-metric-card span {
+  max-width: calc(100% - 20px);
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.5;
+}
+
+.database-monitoring-metric-card strong {
+  color: #1e293b;
+  font-size: 23px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.database-monitoring-metric-card strong.has-errors {
+  color: #dc2626;
+}
+
+.database-monitoring-metric-card > i {
+  position: absolute;
+  top: 20px;
+  right: 19px;
+  color: #cbd5e1;
+  font-size: 17px;
+}
+
+.database-monitoring-latest {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+  margin-top: 18px;
+}
+
+.database-monitoring-latest > div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  background: #f8fafc;
+}
+
+.database-monitoring-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.database-monitoring-table {
+  width: 100%;
+  min-width: 850px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.database-monitoring-table th {
+  padding: 13px 12px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+}
+
+.database-monitoring-table td {
+  padding: 14px 12px;
+  border-bottom: 1px solid #f1f5f9;
+  color: #334155;
+  font-size: 11px;
+  vertical-align: middle;
+}
+
+.database-monitoring-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.database-monitoring-table tbody tr:hover {
+  background: #f8fafc;
+}
+
+.database-monitoring-migration-name {
+  display: inline-block;
+  max-width: 300px;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.database-monitoring-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 90px;
+  color: #94a3b8;
+  font-size: 13px;
+  text-align: center;
+}
+
+.database-monitoring-inline-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 13px 15px;
+  border: 1px solid #fed7aa;
+  border-radius: 9px;
+  background: #fff7ed;
+  color: #9a3412;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.database-monitoring-inline-warning i {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.database-monitoring-backup {
+  padding: 17px;
+  border: 1px solid #fed7aa;
+  border-radius: 11px;
+  background: #fffaf5;
+}
+
+.database-monitoring-backup-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #c2410c;
+  font-size: 13px;
+}
+
+.database-monitoring-backup-status i {
+  font-size: 17px;
+}
+
+.database-monitoring-backup p {
+  margin: 12px 0 8px;
+  color: #475569;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.database-monitoring-backup small {
+  display: block;
+  color: #94a3b8;
+  font-size: 10px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.database-monitoring-notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 15px;
+  border: 1px solid;
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.database-monitoring-notice.error {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.database-monitoring-notice button {
+  margin-left: auto;
+  padding: 7px 11px;
+  border: 1px solid #fecaca;
+  border-radius: 7px;
+  background: #fff;
+  color: #b91c1c;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@media (max-width: 1000px) {
+  .database-monitoring-status-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .database-monitoring-metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .database-monitoring-card {
+    padding: 18px;
+  }
+}
+
+@media (max-width: 600px) {
+  .database-monitoring-heading {
+    align-items: flex-start;
+  }
+
+  .database-monitoring-heading h1 {
+    font-size: 19px;
+  }
+
+  .database-monitoring-status-grid,
+  .database-monitoring-metric-grid,
+  .database-monitoring-info-grid,
+  .database-monitoring-latest {
+    grid-template-columns: 1fr;
+  }
+
+  .database-monitoring-status-card {
+    padding: 16px;
+  }
+
+  .database-monitoring-card {
+    padding: 15px;
+  }
+
+  .database-monitoring-section-heading {
+    align-items: flex-start;
+  }
+
+  .database-monitoring-notice {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+}
