@@ -187,6 +187,12 @@ enum AuditTargetType {
   SESSION
 }
 
+enum SystemLogLevel {
+  INFO
+  WARN
+  ERROR
+}
+
 enum BookingStatus {
   PENDING
   CONFIRMED
@@ -450,4 +456,28 @@ model AuditLog {
   @@index([action, createdAt])
   @@index([createdAt])
   @@index([actorSessionId, createdAt])
+}
+
+model SystemLog {
+  id         String         @id @default(uuid()) @db.Uuid
+  level      SystemLogLevel
+  source     String         @db.VarChar(120)
+  message    String         @db.Text
+
+  requestId  String?        @db.VarChar(64)
+  method     String?        @db.VarChar(10)
+  path       String?        @db.VarChar(500)
+
+  statusCode Int?
+  durationMs Float?
+
+  metadata   Json?
+
+  createdAt  DateTime       @default(now()) @db.Timestamptz(3)
+
+  @@index([createdAt])
+  @@index([level, createdAt])
+  @@index([source, createdAt])
+  @@index([requestId])
+  @@index([statusCode, createdAt])
 }
