@@ -418,6 +418,22 @@
   font-size: 11px;
 }
 
+.personnel-identity-icon-wrap {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.personnel-identity-icon-wrap .personnel-gender-icon {
+  width: auto;
+  flex: 0 0 auto;
+  font-size: 23px;
+}
+
 .personnel-gender-icon {
   width: 25px;
   flex: 0 0 25px;
@@ -724,10 +740,11 @@
 }
 
 .personnel-form-section-label {
-  margin-bottom: -12px;
-  color: #6c757d;
-  font-size: 12px;
-  font-weight: 700;
+  margin-bottom: -6px;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 750;
+  letter-spacing: 0.1px;
 }
 
 .personnel-form-floating {
@@ -785,6 +802,32 @@
   color: #6c757d;
   font-size: 12px;
   font-weight: 700;
+}
+
+.personnel-name-input {
+  width: 100%;
+  height: 45px;
+  padding: 10px 12px;
+  border: 1px solid #ced4da;
+  border-radius: 10px;
+  outline: none;
+  background: #fff;
+  color: #475569;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  cursor: text;
+}
+
+.personnel-name-input::placeholder {
+  color: #94a3b8;
+  font-weight: 400;
+  opacity: 1;
+}
+
+.personnel-name-input:focus {
+  border-color: #86b7fe;
+  box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.12);
 }
 
 .personnel-autocomplete-wrapper {
@@ -866,6 +909,22 @@
   width: 18px;
   color: #64748b;
   text-align: center;
+}
+
+.personnel-autocomplete-dropdown li > i.personnel-cabin-female {
+  color: #dc3545;
+}
+
+.personnel-autocomplete-dropdown li > i.personnel-cabin-male {
+  color: #2563eb;
+}
+
+.personnel-autocomplete-dropdown li > i.text-danger {
+  color: #dc3545;
+}
+
+.personnel-autocomplete-dropdown li > i.text-primary {
+  color: #0d6efd;
 }
 
 .personnel-autocomplete-dropdown li strong {
@@ -1036,6 +1095,7 @@
 }
 
 .personnel-profile-avatar {
+  position: relative;
   width: 100px;
   height: 100px;
   display: inline-flex;
@@ -1046,6 +1106,30 @@
   background: #fff;
   box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
   font-size: 40px;
+}
+
+.personnel-profile-role-icon {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 27px;
+  height: 27px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.15);
+  font-size: 12px;
+}
+
+.personnel-profile-role-icon.pilot {
+  color: #2563eb;
+}
+
+.personnel-profile-role-icon.cabin {
+  color: #0f766e;
 }
 
 .personnel-profile-avatar.male {
@@ -1408,4 +1492,47 @@
   .personnel-confirm-modal {
     padding: 24px 18px;
   }
+}
+
+.personnel-identity .personnel-female-pilot-icon {
+  width: 25px;
+  height: 28.57px;
+}
+
+.personnel-profile-avatar .personnel-female-pilot-icon {
+  width: 40px;
+  height: 45.71px;
+}
+
+.personnel-autocomplete-dropdown
+li > .personnel-female-pilot-icon {
+  width: 18px;
+  height: 20.57px;
+}
+
+.personnel-autocomplete-dropdown
+li > .personnel-female-pilot-icon {
+  width: 18px;
+  height: 18px;
+  color: #dc3545;
+}
+
+.personnel-identity
+.personnel-female-pilot-icon {
+  width: 25px;
+  height: 25px;
+}
+
+.personnel-profile-avatar
+.personnel-female-pilot-icon {
+  width: 40px;
+  height: 40px;
+}
+
+.personnel-autocomplete-dropdown li > i.personnel-pilot-female {
+  color: #dc3545;
+}
+
+.personnel-autocomplete-dropdown li > i.personnel-pilot-male {
+  color: #2563eb;
 }
