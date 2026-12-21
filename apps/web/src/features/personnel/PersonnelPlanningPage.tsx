@@ -1,4 +1,3 @@
-
 import {
   useCallback,
   useEffect,
@@ -13,6 +12,22 @@ import "./PersonnelPlanningPage.css";
 type DashboardLanguage = "tr" | "en";
 type PersonnelRole = "Pilot" | "Kabin Memuru";
 type PersonnelFilter = "all" | "pilots" | "cabin";
+
+type PersonnelNotice =
+  | {
+      type: "success";
+      key: "add" | "update" | "delete";
+    }
+  | {
+      type: "success";
+      key: "deleteAll";
+      deleted: number;
+      skipped: number;
+    }
+  | {
+      type: "error";
+      message: string;
+    };
 
 interface PersonnelGender {
   id: string;
@@ -223,6 +238,35 @@ function getFlightStatusClass(status: string): string {
 }
 
 /* -------------------------------------------------
+   PERSONNEL ICON HELPERS
+------------------------------------------------- */
+
+function getPersonnelIcon(
+  role: string,
+  genderId: string | null,
+): string {
+  const isMale = genderId === genderCodes.male;
+
+  if (role === "Kabin Memuru") {
+    return "fa-solid fa-user-nurse";
+  }
+
+  if (role === "Pilot") {
+    return isMale
+      ? "fa-solid fa-user-tie"
+      : "fi fi-ss-user-tie-hair-long";
+  }
+
+  return "fa-solid fa-user";
+}
+
+function getPersonnelIconColorClass(
+  genderId: string | null,
+): string {
+  return genderId === genderCodes.male ? "male" : "female";
+}
+
+/* -------------------------------------------------
    KEYBOARD-SUPPORTED AUTOCOMPLETE
 ------------------------------------------------- */
 
@@ -240,14 +284,14 @@ function AutocompleteField({
   );
 
   const [inputValue, setInputValue] = useState("");
-const [isEditing, setIsEditing] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
 
-const displayedValue = isEditing
-  ? inputValue
-  : selectedOption?.label ?? "";
+  const displayedValue = isEditing
+    ? inputValue
+    : selectedOption?.label ?? "";
 
-const [isOpen, setIsOpen] = useState(false);
-const [activeIndex, setActiveIndex] = useState(-1);
+  const [isOpen, setIsOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
 
   const filteredOptions = options.filter((option) => {
     const term = inputValue
@@ -262,21 +306,21 @@ const [activeIndex, setActiveIndex] = useState(-1);
     );
   });
 
-function handleChange(value: string) {
-  setInputValue(value);
-  setIsEditing(true);
-  onSelect("");
-  setActiveIndex(-1);
-  setIsOpen(true);
-}
+  function handleChange(value: string) {
+    setInputValue(value);
+    setIsEditing(true);
+    onSelect("");
+    setActiveIndex(-1);
+    setIsOpen(true);
+  }
 
-function chooseOption(option: AutocompleteOption) {
-  setInputValue(option.label);
-  setIsEditing(false);
-  onSelect(option.code);
-  setIsOpen(false);
-  setActiveIndex(-1);
-}
+  function chooseOption(option: AutocompleteOption) {
+    setInputValue(option.label);
+    setIsEditing(false);
+    onSelect(option.code);
+    setIsOpen(false);
+    setActiveIndex(-1);
+  }
 
   function handleKeyDown(
     event: KeyboardEvent<HTMLInputElement>,
@@ -365,7 +409,7 @@ function chooseOption(option: AutocompleteOption) {
                   onMouseEnter={() => setActiveIndex(index)}
                   onClick={() => chooseOption(option)}
                 >
-                  <i className={option.icon} />
+<i className={option.icon} />
                   <strong>{option.label}</strong>
                 </li>
               ))
@@ -393,10 +437,7 @@ function PersonnelPlanningPage({
 
   const [loadError, setLoadError] = useState("");
 
-  const [notice, setNotice] = useState<{
-    type: "success" | "error";
-    message: string;
-  } | null>(null);
+  const [notice, setNotice] = useState<PersonnelNotice | null>(null);
 
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<PersonnelFilter>("all");
@@ -530,22 +571,52 @@ function PersonnelPlanningPage({
     profile: tr ? "Personel Profili" : "Personnel Profile",
   };
 
+  function getNoticeMessage(currentNotice: PersonnelNotice): string {
+    if (currentNotice.type === "error") {
+      return currentNotice.message;
+    }
+
+    switch (currentNotice.key) {
+      case "add":
+        return text.addSuccess;
+
+      case "update":
+        return text.updateSuccess;
+
+      case "delete":
+        return text.deleteSuccess;
+
+      case "deleteAll":
+        return text.deleteAllResult(
+          currentNotice.deleted,
+          currentNotice.skipped,
+        );
+    }
+  }
+
   /* -------------------------------------------------
      AUTOCOMPLETE OPTIONS
   ------------------------------------------------- */
 
-  const roleOptions: AutocompleteOption[] = [
-    {
-      code: "Pilot",
-      label: text.pilot,
-      icon: "fa-solid fa-plane",
-    },
-    {
-      code: "Kabin Memuru",
-      label: text.cabinRole,
-      icon: "fa-solid fa-users",
-    },
-  ];
+const roleOptions: AutocompleteOption[] = [
+  {
+    code: "Pilot",
+    label: text.pilot,
+    icon:
+      genderId === genderCodes.female
+        ? "fi fi-ss-user-tie-hair-long personnel-pilot-female"
+        : "fa-solid fa-user-tie personnel-pilot-male",
+  },
+  {
+    code: "Kabin Memuru",
+    label: text.cabinRole,
+    icon: `fa-solid fa-user-nurse ${
+      genderId === genderCodes.female
+        ? "personnel-cabin-female"
+        : "personnel-cabin-male"
+    }`,
+  },
+];
 
   const genderOptions: AutocompleteOption[] = [
     {
@@ -560,49 +631,24 @@ function PersonnelPlanningPage({
     },
   ];
 
- /* -------------------------------------------------
-   LOAD PERSONNEL
-------------------------------------------------- */
+  /* -------------------------------------------------
+     LOAD PERSONNEL
+  ------------------------------------------------- */
 
-const fetchPersonnel = useCallback(async (): Promise<Personnel[]> => {
-  const result = await apiRequest<PersonnelListResponse>("");
+  const fetchPersonnel = useCallback(async (): Promise<Personnel[]> => {
+    const result = await apiRequest<PersonnelListResponse>("");
 
-  return result.personnel;
-}, []);
+    return result.personnel;
+  }, []);
 
-const loadPersonnel = useCallback(async () => {
-  setLoading(true);
-  setLoadError("");
+  const loadPersonnel = useCallback(async () => {
+    setLoading(true);
+    setLoadError("");
 
-  try {
-    const result = await fetchPersonnel();
-    setPersonnel(result);
-  } catch (error) {
-    setLoadError(
-      error instanceof Error
-        ? error.message
-        : tr
-          ? "Personel listesi yüklenemedi."
-          : "Could not load personnel.",
-    );
-  } finally {
-    setLoading(false);
-  }
-}, [fetchPersonnel, tr]);
-
-useEffect(() => {
-  let cancelled = false;
-
-  fetchPersonnel()
-    .then((result) => {
-      if (cancelled) return;
-
+    try {
+      const result = await fetchPersonnel();
       setPersonnel(result);
-      setLoadError("");
-    })
-    .catch((error: unknown) => {
-      if (cancelled) return;
-
+    } catch (error) {
       setLoadError(
         error instanceof Error
           ? error.message
@@ -610,17 +656,42 @@ useEffect(() => {
             ? "Personel listesi yüklenemedi."
             : "Could not load personnel.",
       );
-    })
-    .finally(() => {
-      if (!cancelled) {
-        setLoading(false);
-      }
-    });
+    } finally {
+      setLoading(false);
+    }
+  }, [fetchPersonnel, tr]);
 
-  return () => {
-    cancelled = true;
-  };
-}, [fetchPersonnel, tr]);
+  useEffect(() => {
+    let cancelled = false;
+
+    fetchPersonnel()
+      .then((result) => {
+        if (cancelled) return;
+
+        setPersonnel(result);
+        setLoadError("");
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+
+        setLoadError(
+          error instanceof Error
+            ? error.message
+            : tr
+              ? "Personel listesi yüklenemedi."
+              : "Could not load personnel.",
+        );
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchPersonnel, tr]);
 
   /* -------------------------------------------------
      SEARCH / FILTER / PAGINATION
@@ -754,7 +825,7 @@ useEffect(() => {
       setModalOpen(false);
       setNotice({
         type: "success",
-        message: text.addSuccess,
+        key: "add",
       });
 
       setName("");
@@ -817,7 +888,7 @@ useEffect(() => {
 
         setNotice({
           type: "success",
-          message: text.updateSuccess,
+          key: "update",
         });
       }
 
@@ -836,7 +907,7 @@ useEffect(() => {
 
         setNotice({
           type: "success",
-          message: text.deleteSuccess,
+          key: "delete",
         });
       }
 
@@ -848,10 +919,9 @@ useEffect(() => {
 
         setNotice({
           type: "success",
-          message: text.deleteAllResult(
-            result.deletedCount,
-            result.skippedCount,
-          ),
+          key: "deleteAll",
+          deleted: result.deletedCount,
+          skipped: result.skippedCount,
         });
       }
 
@@ -954,7 +1024,7 @@ useEffect(() => {
             }
           />
 
-          <span>{notice.message}</span>
+          <span>{getNoticeMessage(notice)}</span>
 
           <button
             type="button"
@@ -1143,7 +1213,8 @@ useEffect(() => {
                   {visiblePersonnel.map((person) => {
                     const fatigue = person.fatiguePoint || 0;
                     const fatigueClass = getFatigueClass(fatigue);
-                    const isMale = person.genderId === genderCodes.male;
+                    const isMale =
+                      person.genderId === genderCodes.male;
 
                     return (
                       <tr key={person.id}>
@@ -1151,19 +1222,26 @@ useEffect(() => {
                         <td>
                           <div className="personnel-identity">
 
-                            <i
-                              className={`personnel-gender-icon ${
-                                isMale ? "male" : "female"
-                              } ${
-                                isMale
-                                  ? "fa-solid fa-user-tie"
-                                  : "fa-solid fa-user-nurse"
-                              }`}
-                              title={
-                                person.gender?.name ??
-                                (isMale ? text.gender : text.gender)
-                              }
-                            />
+<span className="personnel-identity-icon-wrap">
+<i
+  className={`personnel-gender-icon ${getPersonnelIconColorClass(
+    person.genderId,
+  )} ${getPersonnelIcon(
+    person.role,
+    person.genderId,
+  )}`}
+  title={
+    person.gender?.name ??
+    (isMale
+      ? tr
+        ? "Erkek"
+        : "Male"
+      : tr
+        ? "Kadın"
+        : "Female")
+  }
+/>
+</span>
 
                             <div>
                               <strong>{person.name}</strong>
@@ -1380,9 +1458,14 @@ useEffect(() => {
                   {text.formInfo}
                 </div>
 
-                <div className="personnel-form-floating">
+                <div className="personnel-autocomplete-field">
+                  <label htmlFor="personnel-name">
+                    {text.name}
+                  </label>
+
                   <input
                     id="personnel-name"
+                    className="personnel-name-input"
                     type="text"
                     value={name}
                     onChange={(event) => setName(event.target.value)}
@@ -1393,10 +1476,6 @@ useEffect(() => {
                     required
                     autoFocus
                   />
-
-                  <label htmlFor="personnel-name">
-                    {text.name}
-                  </label>
                 </div>
 
                 <div className="personnel-form-row">
@@ -1581,19 +1660,16 @@ useEffect(() => {
             <div className="personnel-profile-avatar-wrapper">
 
               <div
-                className={`personnel-profile-avatar ${
-                  selectedPersonnel.genderId === genderCodes.male
-                    ? "male"
-                    : "female"
-                }`}
+                className={`personnel-profile-avatar ${getPersonnelIconColorClass(
+                  selectedPersonnel.genderId,
+                )}`}
               >
-                <i
-                  className={
-                    selectedPersonnel.genderId === genderCodes.male
-                      ? "fa-solid fa-user-tie"
-                      : "fa-solid fa-user-nurse"
-                  }
-                />
+<i
+  className={getPersonnelIcon(
+    selectedPersonnel.role,
+    selectedPersonnel.genderId,
+  )}
+/>
               </div>
 
               <div
