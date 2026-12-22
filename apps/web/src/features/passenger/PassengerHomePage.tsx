@@ -78,9 +78,10 @@ useEffect(() => {
   const tr = language === "tr";
   const passengerName = user?.email?.split("@")[0] || "Yolcu";
 
-  useEffect(() => {
-    localStorage.setItem("skyops-language", language);
-  }, [language]);
+useEffect(() => {
+  localStorage.setItem("skyops-language", language);
+  document.documentElement.lang = language;
+}, [language]);
 
   useEffect(() => {
     let isMounted = true;

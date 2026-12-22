@@ -175,6 +175,10 @@ function SystemAdminPage() {
     );
   }, [activeSection]);
 
+  useEffect(() => {
+  document.documentElement.lang = language;
+}, [language]);
+
   const activeNavigation = navigation.find(
     (item) => item.id === activeSection,
   );

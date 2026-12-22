@@ -167,10 +167,11 @@ useEffect(() => {
     return () => window.clearInterval(interval);
   }, []);
 
-  // Save selected language.
-  useEffect(() => {
-    localStorage.setItem("skyOpsAdminLang", language);
-  }, [language]);
+// Save selected language and update document locale.
+useEffect(() => {
+  localStorage.setItem("skyOpsAdminLang", language);
+  document.documentElement.lang = language;
+}, [language]);
 
   // Load dashboard overview.
   useEffect(() => {
