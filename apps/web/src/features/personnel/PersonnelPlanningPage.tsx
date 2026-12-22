@@ -120,7 +120,10 @@ interface AutocompleteFieldProps {
   selectedCode: string;
   options: AutocompleteOption[];
   noResults: string;
+  error?: string;
   onSelect: (code: string) => void;
+  onArrowDownWhenClosed?: () => void;
+  onArrowUpWhenClosed?: () => void;
 }
 
 type PendingConfirmation =
@@ -273,11 +276,14 @@ function getPersonnelIconColorClass(
 function AutocompleteField({
   id,
   label,
+  error,
   placeholder,
   selectedCode,
   options,
   noResults,
   onSelect,
+  onArrowDownWhenClosed,
+  onArrowUpWhenClosed,
 }: AutocompleteFieldProps) {
   const selectedOption = options.find(
     (option) => option.code === selectedCode,
@@ -322,46 +328,72 @@ function AutocompleteField({
     setActiveIndex(-1);
   }
 
-  function handleKeyDown(
-    event: KeyboardEvent<HTMLInputElement>,
-  ) {
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      setIsOpen(true);
+function handleKeyDown(
+  event: KeyboardEvent<HTMLInputElement>,
+) {
+  if (event.key === "ArrowDown") {
+    event.preventDefault();
 
-      setActiveIndex((current) => {
-        if (filteredOptions.length === 0) return -1;
-        return (current + 1) % filteredOptions.length;
-      });
+    if (!isOpen) {
+      onArrowDownWhenClosed?.();
+      return;
     }
 
-    if (event.key === "ArrowUp") {
-      event.preventDefault();
-      setIsOpen(true);
+    setActiveIndex((current) => {
+      if (filteredOptions.length === 0) return -1;
 
-      setActiveIndex((current) => {
-        if (filteredOptions.length === 0) return -1;
-        return current <= 0
-          ? filteredOptions.length - 1
-          : current - 1;
-      });
-    }
+      if (current < 0) return 0;
 
-    if (event.key === "Enter" && isOpen) {
-      event.preventDefault();
+      return (current + 1) % filteredOptions.length;
+    });
 
-      if (activeIndex >= 0 && filteredOptions[activeIndex]) {
-        chooseOption(filteredOptions[activeIndex]);
-      } else if (filteredOptions.length === 1) {
-        chooseOption(filteredOptions[0]);
-      }
-    }
-
-    if (event.key === "Escape") {
-      setIsOpen(false);
-      setActiveIndex(-1);
-    }
+    return;
   }
+
+  if (event.key === "ArrowUp") {
+    event.preventDefault();
+
+    if (!isOpen) {
+      onArrowUpWhenClosed?.();
+      return;
+    }
+
+    setActiveIndex((current) => {
+      if (filteredOptions.length === 0) return -1;
+
+      return current <= 0
+        ? filteredOptions.length - 1
+        : current - 1;
+    });
+
+    return;
+  }
+
+  if (event.key === "Enter") {
+    event.preventDefault();
+
+    if (!isOpen) {
+      onArrowDownWhenClosed?.();
+      return;
+    }
+
+    const selectedOption =
+      activeIndex >= 0
+        ? filteredOptions[activeIndex]
+        : filteredOptions[0];
+
+    if (selectedOption) {
+      chooseOption(selectedOption);
+    }
+
+    return;
+  }
+
+  if (event.key === "Escape") {
+    setIsOpen(false);
+    setActiveIndex(-1);
+  }
+}
 
   return (
     <div className="personnel-autocomplete-field">
@@ -375,6 +407,8 @@ function AutocompleteField({
           placeholder={placeholder}
           autoComplete="off"
           aria-expanded={isOpen}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? `${id}-error` : undefined}
           aria-controls={`${id}-dropdown`}
           aria-autocomplete="list"
           onChange={(event) => handleChange(event.target.value)}
@@ -417,6 +451,15 @@ function AutocompleteField({
           </ul>
         )}
       </div>
+      {error && (
+  <span
+    id={`${id}-error`}
+    className="personnel-field-error"
+    role="alert"
+  >
+    {error}
+  </span>
+)}
     </div>
   );
 }
@@ -450,6 +493,7 @@ function PersonnelPlanningPage({
   const [name, setName] = useState("");
   const [role, setRole] = useState<PersonnelRole | "">("");
   const [genderId, setGenderId] = useState("");
+  const [showFieldErrors, setShowFieldErrors] = useState(false);
 
   const [pendingConfirmation, setPendingConfirmation] =
     useState<PendingConfirmation | null>(null);
@@ -499,6 +543,13 @@ function PersonnelPlanningPage({
     name: tr ? "Ad Soyad" : "Full Name",
     gender: tr ? "Cinsiyet" : "Gender",
     assignedRole: tr ? "Görev Rolü" : "Assigned Role",
+    genderRequired: tr
+  ? "Lütfen cinsiyet seçiniz."
+  : "Please select a gender.",
+
+roleRequired: tr
+  ? "Lütfen görev rolü seçiniz."
+  : "Please select a role.",
     select: tr ? "Seçiniz..." : "Select...",
     noRecords: tr ? "Kayıt bulunamadı" : "No records found",
     save: tr ? "Kaydı Tamamla" : "Complete Registration",
@@ -780,6 +831,7 @@ const roleOptions: AutocompleteOption[] = [
   async function handleSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setNotice(null);
+    setShowFieldErrors(true);
 
     const trimmedName = name.trim();
 
@@ -791,13 +843,9 @@ const roleOptions: AutocompleteOption[] = [
       return;
     }
 
-    if (!role || !genderId) {
-      setNotice({
-        type: "error",
-        message: text.validation,
-      });
-      return;
-    }
+if (!role || !genderId) {
+  return;
+}
 
     const payload: PersonnelPayload = {
       name: trimmedName,
@@ -1252,7 +1300,13 @@ const roleOptions: AutocompleteOption[] = [
                         </td>
 
                         <td>
-                          <span className="personnel-role">
+                          <span
+  className={`personnel-role ${
+    person.role === "Pilot"
+      ? "personnel-role--pilot"
+      : "personnel-role--cabin"
+  }`}
+>
                             {person.role === "Pilot"
                               ? text.pilot
                               : text.cabinRole}
@@ -1468,6 +1522,12 @@ const roleOptions: AutocompleteOption[] = [
                     className="personnel-name-input"
                     type="text"
                     value={name}
+                    onKeyDown={(event) => {
+  if (event.key === "ArrowDown" || event.key === "Enter") {
+    event.preventDefault();
+    document.getElementById("personnel-gender")?.focus();
+  }
+}}
                     onChange={(event) => setName(event.target.value)}
                     placeholder={text.name}
                     minLength={2}
@@ -1480,27 +1540,49 @@ const roleOptions: AutocompleteOption[] = [
 
                 <div className="personnel-form-row">
 
-                  <AutocompleteField
-                    id="personnel-gender"
-                    label={text.gender}
-                    placeholder={text.select}
-                    selectedCode={genderId}
-                    options={genderOptions}
-                    noResults={text.noRecords}
-                    onSelect={setGenderId}
-                  />
+<AutocompleteField
+  id="personnel-gender"
+  label={text.gender}
+  error={
+    showFieldErrors && !genderId
+      ? text.genderRequired
+      : undefined
+  }
+  placeholder={text.select}
+  selectedCode={genderId}
+  options={genderOptions}
+  noResults={text.noRecords}
+  onSelect={setGenderId}
+  onArrowDownWhenClosed={() =>
+    document.getElementById("personnel-role")?.focus()
+  }
+  onArrowUpWhenClosed={() =>
+    document.getElementById("personnel-name")?.focus()
+  }
+/>
 
-                  <AutocompleteField
-                    id="personnel-role"
-                    label={text.assignedRole}
-                    placeholder={text.select}
-                    selectedCode={role}
-                    options={roleOptions}
-                    noResults={text.noRecords}
-                    onSelect={(value) =>
-                      setRole(value as PersonnelRole | "")
-                    }
-                  />
+<AutocompleteField
+  id="personnel-role"
+  label={text.assignedRole}
+  error={
+    showFieldErrors && !role
+      ? text.roleRequired
+      : undefined
+  }
+  placeholder={text.select}
+  selectedCode={role}
+  options={roleOptions}
+  noResults={text.noRecords}
+  onSelect={(value) =>
+    setRole(value as PersonnelRole | "")
+  }
+  onArrowDownWhenClosed={() =>
+    document.getElementById("personnel-submit")?.focus()
+  }
+  onArrowUpWhenClosed={() =>
+    document.getElementById("personnel-gender")?.focus()
+  }
+/>
 
                 </div>
 
@@ -1515,11 +1597,12 @@ const roleOptions: AutocompleteOption[] = [
                     {text.cancel}
                   </button>
 
-                  <button
-                    type="submit"
-                    className={`personnel-primary-button ${
-                      editingPersonnel ? "success" : ""
-                    }`}
+<button
+  id="personnel-submit"
+  type="submit"
+  className={`personnel-primary-button ${
+    editingPersonnel ? "success" : ""
+  }`}
                     disabled={saving || confirming}
                   >
                     {saving ? (
