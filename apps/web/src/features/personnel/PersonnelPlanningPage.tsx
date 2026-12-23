@@ -37,6 +37,7 @@ interface PersonnelGender {
 
 interface Personnel {
   id: string;
+  personnelNumber: number;
   name: string;
   role: string;
   genderId: string | null;
@@ -467,6 +468,9 @@ function handleKeyDown(
 /* -------------------------------------------------
    MAIN PAGE
 ------------------------------------------------- */
+function formatPersonnelNumber(value: number): string {
+  return `P-${String(value).padStart(4, "0")}`;
+}
 
 function PersonnelPlanningPage({
   language,
@@ -1293,7 +1297,10 @@ if (!role || !genderId) {
 
                             <div>
                               <strong>{person.name}</strong>
-                              <small>ID: {person.id}</small>
+                              <small>
+  {language === "tr" ? "Personel No" : "Personnel No."}:{" "}
+  {formatPersonnelNumber(person.personnelNumber)}
+</small>
                             </div>
 
                           </div>
@@ -1778,7 +1785,10 @@ if (!role || !genderId) {
                 {selectedPersonnel.name}
               </h2>
 
-              <p>ID: {selectedPersonnel.id}</p>
+              <p>
+  {language === "tr" ? "Personel No" : "Employee No"}:{" "}
+  {formatPersonnelNumber(selectedPersonnel.personnelNumber)}
+</p>
 
               <span
                 className={`personnel-profile-status ${
