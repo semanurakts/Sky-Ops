@@ -1712,6 +1712,7 @@ const openApiDocument = {
         type: "object",
         properties: {
           id: { type: "string" },
+          personnelNumber: { type: "integer", minimum: 1, readOnly: true, example: 1, description: "System-assigned sequential personnel number. Returned as an integer; the frontend may format it as P-0001." },
           name: { type: "string" },
           role: { type: "string", enum: ["Pilot", "Kabin Memuru"] },
           genderId: { type: "string", nullable: true },
@@ -1742,7 +1743,7 @@ const openApiDocument = {
           },
         },
         required: [
-          "id", "name", "role", "genderId", "lastUpdate",
+          "id", "personnelNumber", "name", "role", "genderId", "lastUpdate",
           "flightHours", "dailyFlightHours", "fatiguePoint",
           "status", "risk", "currentLocation", "currentAirportId",
           "gender", "currentAirport", "_count",

@@ -1,2 +1,3 @@
 # Keep SQL files consistent across operating systems
 *.sql text eol=lf
+*.json text eol=lf
