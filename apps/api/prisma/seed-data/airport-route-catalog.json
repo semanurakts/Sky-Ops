@@ -1,0 +1,528 @@
+{
+  "version": 1,
+  "verifiedAt": "2026-12-23",
+  "airports": [
+    {
+      "id": "89",
+      "code": "YYZ",
+      "name": "Toronto Pearson International Airport",
+      "city": {
+        "id": "city-tor",
+        "name": "Toronto",
+        "countryId": "CA"
+      }
+    },
+    {
+      "id": "90",
+      "code": "YUL",
+      "name": "Montréal–Trudeau International Airport",
+      "city": {
+        "id": "city-mtl",
+        "name": "Montréal",
+        "countryId": "CA"
+      }
+    },
+    {
+      "id": "91",
+      "code": "COV",
+      "name": "Çukurova Uluslararası Havalimanı",
+      "city": {
+        "id": "city-mersin",
+        "name": "Mersin",
+        "countryId": "TR"
+      }
+    },
+    {
+      "id": "92",
+      "code": "VAN",
+      "name": "Van Ferit Melen Havalimanı",
+      "city": {
+        "id": "city-van",
+        "name": "Van",
+        "countryId": "TR"
+      }
+    }
+  ],
+  "routes": [
+    {
+      "id": "LGA-YYZ",
+      "originCode": "LGA",
+      "destinationCode": "YYZ",
+      "durationMinutes": 104,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.directflights.com/LGA-YYZ"
+    },
+    {
+      "id": "YYZ-LGA",
+      "originCode": "YYZ",
+      "destinationCode": "LGA",
+      "durationMinutes": 102,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.trip.com/flights/airport-yyz-lga/"
+    },
+    {
+      "id": "LGA-YUL",
+      "originCode": "LGA",
+      "destinationCode": "YUL",
+      "durationMinutes": 92,
+      "verifiedAt": "2026-12-23",
+      "source": "https://aviability.com/en/route/lga-new-york-city-laguardia/yul-montreal-pierre-elliott-trudeau/"
+    },
+    {
+      "id": "YUL-LGA",
+      "originCode": "YUL",
+      "destinationCode": "LGA",
+      "durationMinutes": 94,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.directflights.com/YUL-LGA"
+    },
+    {
+      "id": "IST-AMS",
+      "originCode": "IST",
+      "destinationCode": "AMS",
+      "durationMinutes": 210,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.flight.info/TK1957"
+    },
+    {
+      "id": "AMS-IST",
+      "originCode": "AMS",
+      "destinationCode": "IST",
+      "durationMinutes": 205,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.flight.info/TK1952"
+    },
+    {
+      "id": "IST-EWR",
+      "originCode": "IST",
+      "destinationCode": "EWR",
+      "durationMinutes": 660,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.flight.info/TK29"
+    },
+    {
+      "id": "EWR-IST",
+      "originCode": "EWR",
+      "destinationCode": "IST",
+      "durationMinutes": 575,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.flight.info/TK0030"
+    },
+    {
+      "id": "IST-JFK",
+      "originCode": "IST",
+      "destinationCode": "JFK",
+      "durationMinutes": 655,
+      "verifiedAt": "2026-12-23",
+      "source": "https://2lnr.com/routes/ist-jfk"
+    },
+    {
+      "id": "JFK-IST",
+      "originCode": "JFK",
+      "destinationCode": "IST",
+      "durationMinutes": 590,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.flight.info/TK012"
+    },
+    {
+      "id": "IST-LGW",
+      "originCode": "IST",
+      "destinationCode": "LGW",
+      "durationMinutes": 248,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.directflights.com/IST-LGW"
+    },
+    {
+      "id": "LGW-IST",
+      "originCode": "LGW",
+      "destinationCode": "IST",
+      "durationMinutes": 235,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.directflights.com/LGW-IST"
+    },
+    {
+      "id": "LTN-AMS",
+      "originCode": "LTN",
+      "destinationCode": "AMS",
+      "durationMinutes": 85,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.directflights.com/LTN-AMS"
+    },
+    {
+      "id": "AMS-LTN",
+      "originCode": "AMS",
+      "destinationCode": "LTN",
+      "durationMinutes": 75,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.directflights.com/AMS-LTN"
+    },
+    {
+      "id": "LHR-MAN",
+      "originCode": "LHR",
+      "destinationCode": "MAN",
+      "durationMinutes": 65,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.directflights.com/LHR-MAN"
+    },
+    {
+      "id": "MAN-LHR",
+      "originCode": "MAN",
+      "destinationCode": "LHR",
+      "durationMinutes": 80,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.flightsfrom.com/MAN-LHR"
+    },
+    {
+      "id": "SAW-STN",
+      "originCode": "SAW",
+      "destinationCode": "STN",
+      "durationMinutes": 250,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.flightsfrom.com/SAW-STN"
+    },
+    {
+      "id": "STN-SAW",
+      "originCode": "STN",
+      "destinationCode": "SAW",
+      "durationMinutes": 225,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.aviability.com/en/route/stn-london-stansted/saw-istanbul-sabiha-gokcen/available-flights"
+    },
+    {
+      "id": "GMP-PEK",
+      "originCode": "GMP",
+      "destinationCode": "PEK",
+      "durationMinutes": 135,
+      "verifiedAt": "2026-12-23",
+      "source": "https://flyteam.jp/en/airline_route/gmp_pek/flight_schedule/2026/12"
+    },
+    {
+      "id": "PEK-GMP",
+      "originCode": "PEK",
+      "destinationCode": "GMP",
+      "durationMinutes": 130,
+      "verifiedAt": "2026-12-23",
+      "source": "https://flyteam.jp/en/airline_route/pek_gmp/flight_schedule/2026/12"
+    },
+    {
+      "id": "ICN-PKX",
+      "originCode": "ICN",
+      "destinationCode": "PKX",
+      "durationMinutes": 125,
+      "verifiedAt": "2026-12-23",
+      "source": "https://flyteam.jp/en/airline_route/icn_pkx/flight_schedule"
+    },
+    {
+      "id": "PKX-ICN",
+      "originCode": "PKX",
+      "destinationCode": "ICN",
+      "durationMinutes": 115,
+      "verifiedAt": "2026-12-23",
+      "source": "https://flyteam.jp/en/airline_route/pkx_icn/flight_schedule"
+    },
+    {
+      "id": "IST-BER",
+      "originCode": "IST",
+      "destinationCode": "BER",
+      "durationMinutes": 180,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.flight.info/TK1721"
+    },
+    {
+      "id": "BER-IST",
+      "originCode": "BER",
+      "destinationCode": "IST",
+      "durationMinutes": 185,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.flight.info/TK1722"
+    },
+    {
+      "id": "IST-CDG",
+      "originCode": "IST",
+      "destinationCode": "CDG",
+      "durationMinutes": 225,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.flight.info/TK1827"
+    },
+    {
+      "id": "CDG-IST",
+      "originCode": "CDG",
+      "destinationCode": "IST",
+      "durationMinutes": 225,
+      "verifiedAt": "2026-12-23",
+      "source": "https://flyteam.jp/en/airline_route/cdg_ist/flight_schedule"
+    },
+    {
+      "id": "IST-DUS",
+      "originCode": "IST",
+      "destinationCode": "DUS",
+      "durationMinutes": 200,
+      "verifiedAt": "2026-12-23",
+      "source": "https://flyteam.jp/en/airline_route/ist_dus/flight_schedule/2026/12"
+    },
+    {
+      "id": "DUS-IST",
+      "originCode": "DUS",
+      "destinationCode": "IST",
+      "durationMinutes": 200,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.flight.info/TK1524"
+    },
+    {
+      "id": "IST-FCO",
+      "originCode": "IST",
+      "destinationCode": "FCO",
+      "durationMinutes": 165,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.flight.info/TK1861"
+    },
+    {
+      "id": "FCO-IST",
+      "originCode": "FCO",
+      "destinationCode": "IST",
+      "durationMinutes": 160,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.flight.info/TK1864"
+    },
+    {
+      "id": "IST-FRA",
+      "originCode": "IST",
+      "destinationCode": "FRA",
+      "durationMinutes": 200,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.flight.info/TK1587"
+    },
+    {
+      "id": "FRA-IST",
+      "originCode": "FRA",
+      "destinationCode": "IST",
+      "durationMinutes": 190,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.flight.info/TK1588"
+    },
+    {
+      "id": "IST-HAM",
+      "originCode": "IST",
+      "destinationCode": "HAM",
+      "durationMinutes": 195,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.flight.info/TK1661"
+    },
+    {
+      "id": "HAM-IST",
+      "originCode": "HAM",
+      "destinationCode": "IST",
+      "durationMinutes": 205,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.flight.info/TK1668"
+    },
+    {
+      "id": "IST-MUC",
+      "originCode": "IST",
+      "destinationCode": "MUC",
+      "durationMinutes": 165,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.flight.info/TK1635"
+    },
+    {
+      "id": "MUC-IST",
+      "originCode": "MUC",
+      "destinationCode": "IST",
+      "durationMinutes": 170,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.flight.info/TK1636"
+    },
+    {
+      "id": "IST-MXP",
+      "originCode": "IST",
+      "destinationCode": "MXP",
+      "durationMinutes": 175,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.flight.info/TK1875"
+    },
+    {
+      "id": "MXP-IST",
+      "originCode": "MXP",
+      "destinationCode": "IST",
+      "durationMinutes": 180,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.flight.info/TK1874"
+    },
+    {
+      "id": "IST-NCE",
+      "originCode": "IST",
+      "destinationCode": "NCE",
+      "durationMinutes": 190,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.flight.info/TK1815"
+    },
+    {
+      "id": "NCE-IST",
+      "originCode": "NCE",
+      "destinationCode": "IST",
+      "durationMinutes": 185,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.flight.info/TK1814"
+    },
+    {
+      "id": "LIN-ORY",
+      "originCode": "LIN",
+      "destinationCode": "ORY",
+      "durationMinutes": 85,
+      "verifiedAt": "2026-12-23",
+      "source": "https://flyteam.jp/en/airline_route/lin_ory/flight_schedule/2026/12"
+    },
+    {
+      "id": "ORY-LIN",
+      "originCode": "ORY",
+      "destinationCode": "LIN",
+      "durationMinutes": 90,
+      "verifiedAt": "2026-12-23",
+      "source": "https://flyteam.jp/en/airline_route/ory_lin/flight_schedule/2026/12"
+    },
+    {
+      "id": "COV-ESB",
+      "originCode": "COV",
+      "destinationCode": "ESB",
+      "durationMinutes": 70,
+      "verifiedAt": "2026-12-23",
+      "source": "https://zbordirect.com/en/tools/schedule/COV/ESB"
+    },
+    {
+      "id": "ESB-COV",
+      "originCode": "ESB",
+      "destinationCode": "COV",
+      "durationMinutes": 65,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.directflights.com/ESB-COV"
+    },
+    {
+      "id": "COV-AYT",
+      "originCode": "COV",
+      "destinationCode": "AYT",
+      "durationMinutes": 65,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.flight.info/PC3601"
+    },
+    {
+      "id": "AYT-COV",
+      "originCode": "AYT",
+      "destinationCode": "COV",
+      "durationMinutes": 60,
+      "verifiedAt": "2026-12-23",
+      "source": "https://flyteam.jp/en/airline_route/ayt_cov/flight_schedule/2026/12"
+    },
+    {
+      "id": "COV-IST",
+      "originCode": "COV",
+      "destinationCode": "IST",
+      "durationMinutes": 105,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.flight.info/TK2475"
+    },
+    {
+      "id": "IST-COV",
+      "originCode": "IST",
+      "destinationCode": "COV",
+      "durationMinutes": 100,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.flight.info/TK2474"
+    },
+    {
+      "id": "COV-SAW",
+      "originCode": "COV",
+      "destinationCode": "SAW",
+      "durationMinutes": 100,
+      "verifiedAt": "2026-12-23",
+      "source": "https://flyteam.jp/en/airline_route/cov_saw"
+    },
+    {
+      "id": "SAW-COV",
+      "originCode": "SAW",
+      "destinationCode": "COV",
+      "durationMinutes": 95,
+      "verifiedAt": "2026-12-23",
+      "source": "https://flyteam.jp/en/airline_route/saw_cov/flight_schedule"
+    },
+    {
+      "id": "COV-ADB",
+      "originCode": "COV",
+      "destinationCode": "ADB",
+      "durationMinutes": 90,
+      "verifiedAt": "2026-12-23",
+      "source": "https://flyteam.jp/en/airline_route/cov_adb/flight_schedule/2026/12"
+    },
+    {
+      "id": "ADB-COV",
+      "originCode": "ADB",
+      "destinationCode": "COV",
+      "durationMinutes": 80,
+      "verifiedAt": "2026-12-23",
+      "source": "https://flyteam.jp/en/airline_route/adb_cov"
+    },
+    {
+      "id": "COV-BJV",
+      "originCode": "COV",
+      "destinationCode": "BJV",
+      "durationMinutes": 85,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.directflights.com/COV-BJV"
+    },
+    {
+      "id": "BJV-COV",
+      "originCode": "BJV",
+      "destinationCode": "COV",
+      "durationMinutes": 80,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.flightsfrom.com/BJV-COV"
+    },
+    {
+      "id": "COV-DLM",
+      "originCode": "COV",
+      "destinationCode": "DLM",
+      "durationMinutes": 65,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.flight.info/PC3630"
+    },
+    {
+      "id": "DLM-COV",
+      "originCode": "DLM",
+      "destinationCode": "COV",
+      "durationMinutes": 60,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.flight.info/PC3631"
+    },
+    {
+      "id": "COV-TZX",
+      "originCode": "COV",
+      "destinationCode": "TZX",
+      "durationMinutes": 80,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.flight.info/PC3706"
+    },
+    {
+      "id": "TZX-COV",
+      "originCode": "TZX",
+      "destinationCode": "COV",
+      "durationMinutes": 85,
+      "verifiedAt": "2026-12-23",
+      "source": "https://flyteam.jp/en/airline_route/tzx_cov/flight_schedule"
+    },
+    {
+      "id": "COV-VAN",
+      "originCode": "COV",
+      "destinationCode": "VAN",
+      "durationMinutes": 85,
+      "verifiedAt": "2026-12-23",
+      "source": "https://flyteam.jp/en/airline_route/cov_van/flight_schedule/2026/12"
+    },
+    {
+      "id": "VAN-COV",
+      "originCode": "VAN",
+      "destinationCode": "COV",
+      "durationMinutes": 90,
+      "verifiedAt": "2026-12-23",
+      "source": "https://www.flightsfrom.com/VAN-COV"
+    }
+  ]
+}

@@ -1,0 +1,1545 @@
+{
+  "exportedAt": "2026-12-23T19:28:33.350Z",
+  "airportCount": 36,
+  "routeCount": 156,
+  "airports": [
+    {
+      "id": "10",
+      "code": "ADA",
+      "name": "Adana Şakirpaşa",
+      "cityId": "city-adn",
+      "city": "Adana",
+      "country": "Türkiye"
+    },
+    {
+      "id": "4",
+      "code": "ADB",
+      "name": "İzmir Adnan Menderes",
+      "cityId": "city-izmir",
+      "city": "İzmir",
+      "country": "Türkiye"
+    },
+    {
+      "id": "26",
+      "code": "AMS",
+      "name": "Amsterdam Schiphol",
+      "cityId": "city-ams",
+      "city": "Amsterdam",
+      "country": "Netherlands"
+    },
+    {
+      "id": "12",
+      "code": "ASR",
+      "name": "Kayseri Erkilet",
+      "cityId": "city-kay",
+      "city": "Kayseri",
+      "country": "Türkiye"
+    },
+    {
+      "id": "5",
+      "code": "AYT",
+      "name": "Antalya Havalimanı",
+      "cityId": "city-ant",
+      "city": "Antalya",
+      "country": "Türkiye"
+    },
+    {
+      "id": "23",
+      "code": "BER",
+      "name": "Berlin Brandenburg",
+      "cityId": "city-ber",
+      "city": "Berlin",
+      "country": "Germany"
+    },
+    {
+      "id": "7",
+      "code": "BJV",
+      "name": "Milas-Bodrum Havalimanı",
+      "cityId": "city-bjv",
+      "city": "Muğla",
+      "country": "Türkiye"
+    },
+    {
+      "id": "18",
+      "code": "CDG",
+      "name": "Paris Charles de Gaulle",
+      "cityId": "city-par",
+      "city": "Paris",
+      "country": "France"
+    },
+    {
+      "id": "6",
+      "code": "DLM",
+      "name": "Dalaman Havalimanı",
+      "cityId": "city-dlm",
+      "city": "Muğla",
+      "country": "Türkiye"
+    },
+    {
+      "id": "24",
+      "code": "DUS",
+      "name": "Düsseldorf Airport",
+      "cityId": "city-dus",
+      "city": "Düsseldorf",
+      "country": "Germany"
+    },
+    {
+      "id": "3",
+      "code": "ESB",
+      "name": "Ankara Esenboğa",
+      "cityId": "city-ank",
+      "city": "Ankara",
+      "country": "Türkiye"
+    },
+    {
+      "id": "59",
+      "code": "EWR",
+      "name": "Newark Liberty",
+      "cityId": "city-nyc",
+      "city": "New York",
+      "country": "USA"
+    },
+    {
+      "id": "31",
+      "code": "FCO",
+      "name": "Rome Fiumicino",
+      "cityId": "city-rom",
+      "city": "Roma",
+      "country": "Italy"
+    },
+    {
+      "id": "21",
+      "code": "FRA",
+      "name": "Frankfurt Airport",
+      "cityId": "city-fra",
+      "city": "Frankfurt",
+      "country": "Germany"
+    },
+    {
+      "id": "86",
+      "code": "GMP",
+      "name": "Seoul Gimpo",
+      "cityId": "city-sel",
+      "city": "Seul",
+      "country": "South Korea"
+    },
+    {
+      "id": "9",
+      "code": "GZT",
+      "name": "Gaziantep Havalimanı",
+      "cityId": "city-gzt",
+      "city": "Gaziantep",
+      "country": "Türkiye"
+    },
+    {
+      "id": "25",
+      "code": "HAM",
+      "name": "Hamburg Airport",
+      "cityId": "city-ham",
+      "city": "Hamburg",
+      "country": "Germany"
+    },
+    {
+      "id": "85",
+      "code": "ICN",
+      "name": "Seoul Incheon",
+      "cityId": "city-sel",
+      "city": "Seul",
+      "country": "South Korea"
+    },
+    {
+      "id": "1",
+      "code": "IST",
+      "name": "İstanbul Havalimanı",
+      "cityId": "city-ist",
+      "city": "İstanbul",
+      "country": "Türkiye"
+    },
+    {
+      "id": "58",
+      "code": "JFK",
+      "name": "New York JFK",
+      "cityId": "city-nyc",
+      "city": "New York",
+      "country": "USA"
+    },
+    {
+      "id": "11",
+      "code": "KYA",
+      "name": "Konya Havalimanı",
+      "cityId": "city-kon",
+      "city": "Konya",
+      "country": "Türkiye"
+    },
+    {
+      "id": "60",
+      "code": "LGA",
+      "name": "LaGuardia Airport",
+      "cityId": "city-nyc",
+      "city": "New York",
+      "country": "USA"
+    },
+    {
+      "id": "14",
+      "code": "LGW",
+      "name": "London Gatwick",
+      "cityId": "city-lon",
+      "city": "Londra",
+      "country": "UK"
+    },
+    {
+      "id": "13",
+      "code": "LHR",
+      "name": "London Heathrow",
+      "cityId": "city-lon",
+      "city": "Londra",
+      "country": "UK"
+    },
+    {
+      "id": "33",
+      "code": "LIN",
+      "name": "Milan Linate",
+      "cityId": "city-mil",
+      "city": "Milano",
+      "country": "Italy"
+    },
+    {
+      "id": "16",
+      "code": "LTN",
+      "name": "London Luton",
+      "cityId": "city-lon",
+      "city": "Londra",
+      "country": "UK"
+    },
+    {
+      "id": "17",
+      "code": "MAN",
+      "name": "Manchester Airport",
+      "cityId": "city-man",
+      "city": "Manchester",
+      "country": "UK"
+    },
+    {
+      "id": "22",
+      "code": "MUC",
+      "name": "Munich Airport",
+      "cityId": "city-muc",
+      "city": "Münih",
+      "country": "Germany"
+    },
+    {
+      "id": "32",
+      "code": "MXP",
+      "name": "Milan Malpensa",
+      "cityId": "city-mil",
+      "city": "Milano",
+      "country": "Italy"
+    },
+    {
+      "id": "20",
+      "code": "NCE",
+      "name": "Nice Côte d'Azur",
+      "cityId": "city-nice",
+      "city": "Nice",
+      "country": "France"
+    },
+    {
+      "id": "19",
+      "code": "ORY",
+      "name": "Paris Orly",
+      "cityId": "city-par",
+      "city": "Paris",
+      "country": "France"
+    },
+    {
+      "id": "87",
+      "code": "PEK",
+      "name": "Beijing Capital",
+      "cityId": "city-pei",
+      "city": "Pekin",
+      "country": "China"
+    },
+    {
+      "id": "88",
+      "code": "PKX",
+      "name": "Beijing Daxing",
+      "cityId": "city-pei",
+      "city": "Pekin",
+      "country": "China"
+    },
+    {
+      "id": "2",
+      "code": "SAW",
+      "name": "Sabiha Gökçen Havalimanı",
+      "cityId": "city-ist",
+      "city": "İstanbul",
+      "country": "Türkiye"
+    },
+    {
+      "id": "15",
+      "code": "STN",
+      "name": "London Stansted",
+      "cityId": "city-lon",
+      "city": "Londra",
+      "country": "UK"
+    },
+    {
+      "id": "8",
+      "code": "TZX",
+      "name": "Trabzon Havalimanı",
+      "cityId": "city-trz",
+      "city": "Trabzon",
+      "country": "Türkiye"
+    }
+  ],
+  "routes": [
+    {
+      "id": "IST-ADA",
+      "originAirportId": "1",
+      "destinationAirportId": "10",
+      "origin": "IST",
+      "destination": "ADA",
+      "durationMinutes": 96
+    },
+    {
+      "id": "IST-KYA",
+      "originAirportId": "1",
+      "destinationAirportId": "11",
+      "origin": "IST",
+      "destination": "KYA",
+      "durationMinutes": 72
+    },
+    {
+      "id": "IST-ASR",
+      "originAirportId": "1",
+      "destinationAirportId": "12",
+      "origin": "IST",
+      "destination": "ASR",
+      "durationMinutes": 84
+    },
+    {
+      "id": "IST-LHR",
+      "originAirportId": "1",
+      "destinationAirportId": "13",
+      "origin": "IST",
+      "destination": "LHR",
+      "durationMinutes": 246
+    },
+    {
+      "id": "IST-SAW",
+      "originAirportId": "1",
+      "destinationAirportId": "2",
+      "origin": "IST",
+      "destination": "SAW",
+      "durationMinutes": 30
+    },
+    {
+      "id": "IST-ESB",
+      "originAirportId": "1",
+      "destinationAirportId": "3",
+      "origin": "IST",
+      "destination": "ESB",
+      "durationMinutes": 60
+    },
+    {
+      "id": "IST-ADB",
+      "originAirportId": "1",
+      "destinationAirportId": "4",
+      "origin": "IST",
+      "destination": "ADB",
+      "durationMinutes": 66
+    },
+    {
+      "id": "IST-AYT",
+      "originAirportId": "1",
+      "destinationAirportId": "5",
+      "origin": "IST",
+      "destination": "AYT",
+      "durationMinutes": 90
+    },
+    {
+      "id": "IST-DLM",
+      "originAirportId": "1",
+      "destinationAirportId": "6",
+      "origin": "IST",
+      "destination": "DLM",
+      "durationMinutes": 78
+    },
+    {
+      "id": "IST-BJV",
+      "originAirportId": "1",
+      "destinationAirportId": "7",
+      "origin": "IST",
+      "destination": "BJV",
+      "durationMinutes": 72
+    },
+    {
+      "id": "IST-TZX",
+      "originAirportId": "1",
+      "destinationAirportId": "8",
+      "origin": "IST",
+      "destination": "TZX",
+      "durationMinutes": 102
+    },
+    {
+      "id": "IST-GZT",
+      "originAirportId": "1",
+      "destinationAirportId": "9",
+      "origin": "IST",
+      "destination": "GZT",
+      "durationMinutes": 108
+    },
+    {
+      "id": "ADA-IST",
+      "originAirportId": "10",
+      "destinationAirportId": "1",
+      "origin": "ADA",
+      "destination": "IST",
+      "durationMinutes": 96
+    },
+    {
+      "id": "ADA-KYA",
+      "originAirportId": "10",
+      "destinationAirportId": "11",
+      "origin": "ADA",
+      "destination": "KYA",
+      "durationMinutes": 42
+    },
+    {
+      "id": "ADA-ASR",
+      "originAirportId": "10",
+      "destinationAirportId": "12",
+      "origin": "ADA",
+      "destination": "ASR",
+      "durationMinutes": 48
+    },
+    {
+      "id": "ADA-LHR",
+      "originAirportId": "10",
+      "destinationAirportId": "13",
+      "origin": "ADA",
+      "destination": "LHR",
+      "durationMinutes": 324
+    },
+    {
+      "id": "ADA-SAW",
+      "originAirportId": "10",
+      "destinationAirportId": "2",
+      "origin": "ADA",
+      "destination": "SAW",
+      "durationMinutes": 90
+    },
+    {
+      "id": "ADA-ESB",
+      "originAirportId": "10",
+      "destinationAirportId": "3",
+      "origin": "ADA",
+      "destination": "ESB",
+      "durationMinutes": 60
+    },
+    {
+      "id": "ADA-ADB",
+      "originAirportId": "10",
+      "destinationAirportId": "4",
+      "origin": "ADA",
+      "destination": "ADB",
+      "durationMinutes": 90
+    },
+    {
+      "id": "ADA-AYT",
+      "originAirportId": "10",
+      "destinationAirportId": "5",
+      "origin": "ADA",
+      "destination": "AYT",
+      "durationMinutes": 66
+    },
+    {
+      "id": "ADA-DLM",
+      "originAirportId": "10",
+      "destinationAirportId": "6",
+      "origin": "ADA",
+      "destination": "DLM",
+      "durationMinutes": 84
+    },
+    {
+      "id": "ADA-BJV",
+      "originAirportId": "10",
+      "destinationAirportId": "7",
+      "origin": "ADA",
+      "destination": "BJV",
+      "durationMinutes": 96
+    },
+    {
+      "id": "ADA-TZX",
+      "originAirportId": "10",
+      "destinationAirportId": "8",
+      "origin": "ADA",
+      "destination": "TZX",
+      "durationMinutes": 90
+    },
+    {
+      "id": "ADA-GZT",
+      "originAirportId": "10",
+      "destinationAirportId": "9",
+      "origin": "ADA",
+      "destination": "GZT",
+      "durationMinutes": 48
+    },
+    {
+      "id": "KYA-IST",
+      "originAirportId": "11",
+      "destinationAirportId": "1",
+      "origin": "KYA",
+      "destination": "IST",
+      "durationMinutes": 72
+    },
+    {
+      "id": "KYA-ADA",
+      "originAirportId": "11",
+      "destinationAirportId": "10",
+      "origin": "KYA",
+      "destination": "ADA",
+      "durationMinutes": 42
+    },
+    {
+      "id": "KYA-ASR",
+      "originAirportId": "11",
+      "destinationAirportId": "12",
+      "origin": "KYA",
+      "destination": "ASR",
+      "durationMinutes": 36
+    },
+    {
+      "id": "KYA-LHR",
+      "originAirportId": "11",
+      "destinationAirportId": "13",
+      "origin": "KYA",
+      "destination": "LHR",
+      "durationMinutes": 306
+    },
+    {
+      "id": "KYA-SAW",
+      "originAirportId": "11",
+      "destinationAirportId": "2",
+      "origin": "KYA",
+      "destination": "SAW",
+      "durationMinutes": 66
+    },
+    {
+      "id": "KYA-ESB",
+      "originAirportId": "11",
+      "destinationAirportId": "3",
+      "origin": "KYA",
+      "destination": "ESB",
+      "durationMinutes": 48
+    },
+    {
+      "id": "KYA-ADB",
+      "originAirportId": "11",
+      "destinationAirportId": "4",
+      "origin": "KYA",
+      "destination": "ADB",
+      "durationMinutes": 78
+    },
+    {
+      "id": "KYA-AYT",
+      "originAirportId": "11",
+      "destinationAirportId": "5",
+      "origin": "KYA",
+      "destination": "AYT",
+      "durationMinutes": 60
+    },
+    {
+      "id": "KYA-DLM",
+      "originAirportId": "11",
+      "destinationAirportId": "6",
+      "origin": "KYA",
+      "destination": "DLM",
+      "durationMinutes": 78
+    },
+    {
+      "id": "KYA-BJV",
+      "originAirportId": "11",
+      "destinationAirportId": "7",
+      "origin": "KYA",
+      "destination": "BJV",
+      "durationMinutes": 84
+    },
+    {
+      "id": "KYA-TZX",
+      "originAirportId": "11",
+      "destinationAirportId": "8",
+      "origin": "KYA",
+      "destination": "TZX",
+      "durationMinutes": 96
+    },
+    {
+      "id": "KYA-GZT",
+      "originAirportId": "11",
+      "destinationAirportId": "9",
+      "origin": "KYA",
+      "destination": "GZT",
+      "durationMinutes": 60
+    },
+    {
+      "id": "ASR-IST",
+      "originAirportId": "12",
+      "destinationAirportId": "1",
+      "origin": "ASR",
+      "destination": "IST",
+      "durationMinutes": 84
+    },
+    {
+      "id": "ASR-ADA",
+      "originAirportId": "12",
+      "destinationAirportId": "10",
+      "origin": "ASR",
+      "destination": "ADA",
+      "durationMinutes": 48
+    },
+    {
+      "id": "ASR-KYA",
+      "originAirportId": "12",
+      "destinationAirportId": "11",
+      "origin": "ASR",
+      "destination": "KYA",
+      "durationMinutes": 36
+    },
+    {
+      "id": "ASR-LHR",
+      "originAirportId": "12",
+      "destinationAirportId": "13",
+      "origin": "ASR",
+      "destination": "LHR",
+      "durationMinutes": 318
+    },
+    {
+      "id": "ASR-SAW",
+      "originAirportId": "12",
+      "destinationAirportId": "2",
+      "origin": "ASR",
+      "destination": "SAW",
+      "durationMinutes": 78
+    },
+    {
+      "id": "ASR-ESB",
+      "originAirportId": "12",
+      "destinationAirportId": "3",
+      "origin": "ASR",
+      "destination": "ESB",
+      "durationMinutes": 42
+    },
+    {
+      "id": "ASR-ADB",
+      "originAirportId": "12",
+      "destinationAirportId": "4",
+      "origin": "ASR",
+      "destination": "ADB",
+      "durationMinutes": 96
+    },
+    {
+      "id": "ASR-AYT",
+      "originAirportId": "12",
+      "destinationAirportId": "5",
+      "origin": "ASR",
+      "destination": "AYT",
+      "durationMinutes": 72
+    },
+    {
+      "id": "ASR-DLM",
+      "originAirportId": "12",
+      "destinationAirportId": "6",
+      "origin": "ASR",
+      "destination": "DLM",
+      "durationMinutes": 90
+    },
+    {
+      "id": "ASR-BJV",
+      "originAirportId": "12",
+      "destinationAirportId": "7",
+      "origin": "ASR",
+      "destination": "BJV",
+      "durationMinutes": 96
+    },
+    {
+      "id": "ASR-TZX",
+      "originAirportId": "12",
+      "destinationAirportId": "8",
+      "origin": "ASR",
+      "destination": "TZX",
+      "durationMinutes": 84
+    },
+    {
+      "id": "ASR-GZT",
+      "originAirportId": "12",
+      "destinationAirportId": "9",
+      "origin": "ASR",
+      "destination": "GZT",
+      "durationMinutes": 54
+    },
+    {
+      "id": "LHR-IST",
+      "originAirportId": "13",
+      "destinationAirportId": "1",
+      "origin": "LHR",
+      "destination": "IST",
+      "durationMinutes": 246
+    },
+    {
+      "id": "LHR-ADA",
+      "originAirportId": "13",
+      "destinationAirportId": "10",
+      "origin": "LHR",
+      "destination": "ADA",
+      "durationMinutes": 324
+    },
+    {
+      "id": "LHR-KYA",
+      "originAirportId": "13",
+      "destinationAirportId": "11",
+      "origin": "LHR",
+      "destination": "KYA",
+      "durationMinutes": 306
+    },
+    {
+      "id": "LHR-ASR",
+      "originAirportId": "13",
+      "destinationAirportId": "12",
+      "origin": "LHR",
+      "destination": "ASR",
+      "durationMinutes": 318
+    },
+    {
+      "id": "LHR-SAW",
+      "originAirportId": "13",
+      "destinationAirportId": "2",
+      "origin": "LHR",
+      "destination": "SAW",
+      "durationMinutes": 252
+    },
+    {
+      "id": "LHR-ESB",
+      "originAirportId": "13",
+      "destinationAirportId": "3",
+      "origin": "LHR",
+      "destination": "ESB",
+      "durationMinutes": 270
+    },
+    {
+      "id": "LHR-ADB",
+      "originAirportId": "13",
+      "destinationAirportId": "4",
+      "origin": "LHR",
+      "destination": "ADB",
+      "durationMinutes": 258
+    },
+    {
+      "id": "LHR-AYT",
+      "originAirportId": "13",
+      "destinationAirportId": "5",
+      "origin": "LHR",
+      "destination": "AYT",
+      "durationMinutes": 288
+    },
+    {
+      "id": "LHR-DLM",
+      "originAirportId": "13",
+      "destinationAirportId": "6",
+      "origin": "LHR",
+      "destination": "DLM",
+      "durationMinutes": 282
+    },
+    {
+      "id": "LHR-BJV",
+      "originAirportId": "13",
+      "destinationAirportId": "7",
+      "origin": "LHR",
+      "destination": "BJV",
+      "durationMinutes": 276
+    },
+    {
+      "id": "LHR-TZX",
+      "originAirportId": "13",
+      "destinationAirportId": "8",
+      "origin": "LHR",
+      "destination": "TZX",
+      "durationMinutes": 312
+    },
+    {
+      "id": "LHR-GZT",
+      "originAirportId": "13",
+      "destinationAirportId": "9",
+      "origin": "LHR",
+      "destination": "GZT",
+      "durationMinutes": 330
+    },
+    {
+      "id": "SAW-IST",
+      "originAirportId": "2",
+      "destinationAirportId": "1",
+      "origin": "SAW",
+      "destination": "IST",
+      "durationMinutes": 30
+    },
+    {
+      "id": "SAW-ADA",
+      "originAirportId": "2",
+      "destinationAirportId": "10",
+      "origin": "SAW",
+      "destination": "ADA",
+      "durationMinutes": 90
+    },
+    {
+      "id": "SAW-KYA",
+      "originAirportId": "2",
+      "destinationAirportId": "11",
+      "origin": "SAW",
+      "destination": "KYA",
+      "durationMinutes": 66
+    },
+    {
+      "id": "SAW-ASR",
+      "originAirportId": "2",
+      "destinationAirportId": "12",
+      "origin": "SAW",
+      "destination": "ASR",
+      "durationMinutes": 78
+    },
+    {
+      "id": "SAW-LHR",
+      "originAirportId": "2",
+      "destinationAirportId": "13",
+      "origin": "SAW",
+      "destination": "LHR",
+      "durationMinutes": 252
+    },
+    {
+      "id": "SAW-ESB",
+      "originAirportId": "2",
+      "destinationAirportId": "3",
+      "origin": "SAW",
+      "destination": "ESB",
+      "durationMinutes": 60
+    },
+    {
+      "id": "SAW-ADB",
+      "originAirportId": "2",
+      "destinationAirportId": "4",
+      "origin": "SAW",
+      "destination": "ADB",
+      "durationMinutes": 66
+    },
+    {
+      "id": "SAW-AYT",
+      "originAirportId": "2",
+      "destinationAirportId": "5",
+      "origin": "SAW",
+      "destination": "AYT",
+      "durationMinutes": 72
+    },
+    {
+      "id": "SAW-DLM",
+      "originAirportId": "2",
+      "destinationAirportId": "6",
+      "origin": "SAW",
+      "destination": "DLM",
+      "durationMinutes": 78
+    },
+    {
+      "id": "SAW-BJV",
+      "originAirportId": "2",
+      "destinationAirportId": "7",
+      "origin": "SAW",
+      "destination": "BJV",
+      "durationMinutes": 72
+    },
+    {
+      "id": "SAW-TZX",
+      "originAirportId": "2",
+      "destinationAirportId": "8",
+      "origin": "SAW",
+      "destination": "TZX",
+      "durationMinutes": 96
+    },
+    {
+      "id": "SAW-GZT",
+      "originAirportId": "2",
+      "destinationAirportId": "9",
+      "origin": "SAW",
+      "destination": "GZT",
+      "durationMinutes": 102
+    },
+    {
+      "id": "ESB-IST",
+      "originAirportId": "3",
+      "destinationAirportId": "1",
+      "origin": "ESB",
+      "destination": "IST",
+      "durationMinutes": 60
+    },
+    {
+      "id": "ESB-ADA",
+      "originAirportId": "3",
+      "destinationAirportId": "10",
+      "origin": "ESB",
+      "destination": "ADA",
+      "durationMinutes": 60
+    },
+    {
+      "id": "ESB-KYA",
+      "originAirportId": "3",
+      "destinationAirportId": "11",
+      "origin": "ESB",
+      "destination": "KYA",
+      "durationMinutes": 48
+    },
+    {
+      "id": "ESB-ASR",
+      "originAirportId": "3",
+      "destinationAirportId": "12",
+      "origin": "ESB",
+      "destination": "ASR",
+      "durationMinutes": 42
+    },
+    {
+      "id": "ESB-LHR",
+      "originAirportId": "3",
+      "destinationAirportId": "13",
+      "origin": "ESB",
+      "destination": "LHR",
+      "durationMinutes": 270
+    },
+    {
+      "id": "ESB-SAW",
+      "originAirportId": "3",
+      "destinationAirportId": "2",
+      "origin": "ESB",
+      "destination": "SAW",
+      "durationMinutes": 60
+    },
+    {
+      "id": "ESB-ADB",
+      "originAirportId": "3",
+      "destinationAirportId": "4",
+      "origin": "ESB",
+      "destination": "ADB",
+      "durationMinutes": 72
+    },
+    {
+      "id": "ESB-AYT",
+      "originAirportId": "3",
+      "destinationAirportId": "5",
+      "origin": "ESB",
+      "destination": "AYT",
+      "durationMinutes": 66
+    },
+    {
+      "id": "ESB-DLM",
+      "originAirportId": "3",
+      "destinationAirportId": "6",
+      "origin": "ESB",
+      "destination": "DLM",
+      "durationMinutes": 72
+    },
+    {
+      "id": "ESB-BJV",
+      "originAirportId": "3",
+      "destinationAirportId": "7",
+      "origin": "ESB",
+      "destination": "BJV",
+      "durationMinutes": 78
+    },
+    {
+      "id": "ESB-TZX",
+      "originAirportId": "3",
+      "destinationAirportId": "8",
+      "origin": "ESB",
+      "destination": "TZX",
+      "durationMinutes": 84
+    },
+    {
+      "id": "ESB-GZT",
+      "originAirportId": "3",
+      "destinationAirportId": "9",
+      "origin": "ESB",
+      "destination": "GZT",
+      "durationMinutes": 66
+    },
+    {
+      "id": "ADB-IST",
+      "originAirportId": "4",
+      "destinationAirportId": "1",
+      "origin": "ADB",
+      "destination": "IST",
+      "durationMinutes": 66
+    },
+    {
+      "id": "ADB-ADA",
+      "originAirportId": "4",
+      "destinationAirportId": "10",
+      "origin": "ADB",
+      "destination": "ADA",
+      "durationMinutes": 90
+    },
+    {
+      "id": "ADB-KYA",
+      "originAirportId": "4",
+      "destinationAirportId": "11",
+      "origin": "ADB",
+      "destination": "KYA",
+      "durationMinutes": 78
+    },
+    {
+      "id": "ADB-ASR",
+      "originAirportId": "4",
+      "destinationAirportId": "12",
+      "origin": "ADB",
+      "destination": "ASR",
+      "durationMinutes": 96
+    },
+    {
+      "id": "ADB-LHR",
+      "originAirportId": "4",
+      "destinationAirportId": "13",
+      "origin": "ADB",
+      "destination": "LHR",
+      "durationMinutes": 258
+    },
+    {
+      "id": "ADB-SAW",
+      "originAirportId": "4",
+      "destinationAirportId": "2",
+      "origin": "ADB",
+      "destination": "SAW",
+      "durationMinutes": 66
+    },
+    {
+      "id": "ADB-ESB",
+      "originAirportId": "4",
+      "destinationAirportId": "3",
+      "origin": "ADB",
+      "destination": "ESB",
+      "durationMinutes": 72
+    },
+    {
+      "id": "ADB-AYT",
+      "originAirportId": "4",
+      "destinationAirportId": "5",
+      "origin": "ADB",
+      "destination": "AYT",
+      "durationMinutes": 60
+    },
+    {
+      "id": "ADB-DLM",
+      "originAirportId": "4",
+      "destinationAirportId": "6",
+      "origin": "ADB",
+      "destination": "DLM",
+      "durationMinutes": 54
+    },
+    {
+      "id": "ADB-BJV",
+      "originAirportId": "4",
+      "destinationAirportId": "7",
+      "origin": "ADB",
+      "destination": "BJV",
+      "durationMinutes": 48
+    },
+    {
+      "id": "ADB-TZX",
+      "originAirportId": "4",
+      "destinationAirportId": "8",
+      "origin": "ADB",
+      "destination": "TZX",
+      "durationMinutes": 114
+    },
+    {
+      "id": "ADB-GZT",
+      "originAirportId": "4",
+      "destinationAirportId": "9",
+      "origin": "ADB",
+      "destination": "GZT",
+      "durationMinutes": 108
+    },
+    {
+      "id": "AYT-IST",
+      "originAirportId": "5",
+      "destinationAirportId": "1",
+      "origin": "AYT",
+      "destination": "IST",
+      "durationMinutes": 90
+    },
+    {
+      "id": "AYT-ADA",
+      "originAirportId": "5",
+      "destinationAirportId": "10",
+      "origin": "AYT",
+      "destination": "ADA",
+      "durationMinutes": 66
+    },
+    {
+      "id": "AYT-KYA",
+      "originAirportId": "5",
+      "destinationAirportId": "11",
+      "origin": "AYT",
+      "destination": "KYA",
+      "durationMinutes": 60
+    },
+    {
+      "id": "AYT-ASR",
+      "originAirportId": "5",
+      "destinationAirportId": "12",
+      "origin": "AYT",
+      "destination": "ASR",
+      "durationMinutes": 72
+    },
+    {
+      "id": "AYT-LHR",
+      "originAirportId": "5",
+      "destinationAirportId": "13",
+      "origin": "AYT",
+      "destination": "LHR",
+      "durationMinutes": 288
+    },
+    {
+      "id": "AYT-SAW",
+      "originAirportId": "5",
+      "destinationAirportId": "2",
+      "origin": "AYT",
+      "destination": "SAW",
+      "durationMinutes": 72
+    },
+    {
+      "id": "AYT-ESB",
+      "originAirportId": "5",
+      "destinationAirportId": "3",
+      "origin": "AYT",
+      "destination": "ESB",
+      "durationMinutes": 66
+    },
+    {
+      "id": "AYT-ADB",
+      "originAirportId": "5",
+      "destinationAirportId": "4",
+      "origin": "AYT",
+      "destination": "ADB",
+      "durationMinutes": 60
+    },
+    {
+      "id": "AYT-DLM",
+      "originAirportId": "5",
+      "destinationAirportId": "6",
+      "origin": "AYT",
+      "destination": "DLM",
+      "durationMinutes": 42
+    },
+    {
+      "id": "AYT-BJV",
+      "originAirportId": "5",
+      "destinationAirportId": "7",
+      "origin": "AYT",
+      "destination": "BJV",
+      "durationMinutes": 48
+    },
+    {
+      "id": "AYT-TZX",
+      "originAirportId": "5",
+      "destinationAirportId": "8",
+      "origin": "AYT",
+      "destination": "TZX",
+      "durationMinutes": 108
+    },
+    {
+      "id": "AYT-GZT",
+      "originAirportId": "5",
+      "destinationAirportId": "9",
+      "origin": "AYT",
+      "destination": "GZT",
+      "durationMinutes": 72
+    },
+    {
+      "id": "DLM-IST",
+      "originAirportId": "6",
+      "destinationAirportId": "1",
+      "origin": "DLM",
+      "destination": "IST",
+      "durationMinutes": 78
+    },
+    {
+      "id": "DLM-ADA",
+      "originAirportId": "6",
+      "destinationAirportId": "10",
+      "origin": "DLM",
+      "destination": "ADA",
+      "durationMinutes": 84
+    },
+    {
+      "id": "DLM-KYA",
+      "originAirportId": "6",
+      "destinationAirportId": "11",
+      "origin": "DLM",
+      "destination": "KYA",
+      "durationMinutes": 78
+    },
+    {
+      "id": "DLM-ASR",
+      "originAirportId": "6",
+      "destinationAirportId": "12",
+      "origin": "DLM",
+      "destination": "ASR",
+      "durationMinutes": 90
+    },
+    {
+      "id": "DLM-LHR",
+      "originAirportId": "6",
+      "destinationAirportId": "13",
+      "origin": "DLM",
+      "destination": "LHR",
+      "durationMinutes": 282
+    },
+    {
+      "id": "DLM-SAW",
+      "originAirportId": "6",
+      "destinationAirportId": "2",
+      "origin": "DLM",
+      "destination": "SAW",
+      "durationMinutes": 78
+    },
+    {
+      "id": "DLM-ESB",
+      "originAirportId": "6",
+      "destinationAirportId": "3",
+      "origin": "DLM",
+      "destination": "ESB",
+      "durationMinutes": 72
+    },
+    {
+      "id": "DLM-ADB",
+      "originAirportId": "6",
+      "destinationAirportId": "4",
+      "origin": "DLM",
+      "destination": "ADB",
+      "durationMinutes": 54
+    },
+    {
+      "id": "DLM-AYT",
+      "originAirportId": "6",
+      "destinationAirportId": "5",
+      "origin": "DLM",
+      "destination": "AYT",
+      "durationMinutes": 42
+    },
+    {
+      "id": "DLM-BJV",
+      "originAirportId": "6",
+      "destinationAirportId": "7",
+      "origin": "DLM",
+      "destination": "BJV",
+      "durationMinutes": 36
+    },
+    {
+      "id": "DLM-TZX",
+      "originAirportId": "6",
+      "destinationAirportId": "8",
+      "origin": "DLM",
+      "destination": "TZX",
+      "durationMinutes": 114
+    },
+    {
+      "id": "DLM-GZT",
+      "originAirportId": "6",
+      "destinationAirportId": "9",
+      "origin": "DLM",
+      "destination": "GZT",
+      "durationMinutes": 96
+    },
+    {
+      "id": "BJV-IST",
+      "originAirportId": "7",
+      "destinationAirportId": "1",
+      "origin": "BJV",
+      "destination": "IST",
+      "durationMinutes": 72
+    },
+    {
+      "id": "BJV-ADA",
+      "originAirportId": "7",
+      "destinationAirportId": "10",
+      "origin": "BJV",
+      "destination": "ADA",
+      "durationMinutes": 96
+    },
+    {
+      "id": "BJV-KYA",
+      "originAirportId": "7",
+      "destinationAirportId": "11",
+      "origin": "BJV",
+      "destination": "KYA",
+      "durationMinutes": 84
+    },
+    {
+      "id": "BJV-ASR",
+      "originAirportId": "7",
+      "destinationAirportId": "12",
+      "origin": "BJV",
+      "destination": "ASR",
+      "durationMinutes": 96
+    },
+    {
+      "id": "BJV-LHR",
+      "originAirportId": "7",
+      "destinationAirportId": "13",
+      "origin": "BJV",
+      "destination": "LHR",
+      "durationMinutes": 276
+    },
+    {
+      "id": "BJV-SAW",
+      "originAirportId": "7",
+      "destinationAirportId": "2",
+      "origin": "BJV",
+      "destination": "SAW",
+      "durationMinutes": 72
+    },
+    {
+      "id": "BJV-ESB",
+      "originAirportId": "7",
+      "destinationAirportId": "3",
+      "origin": "BJV",
+      "destination": "ESB",
+      "durationMinutes": 78
+    },
+    {
+      "id": "BJV-ADB",
+      "originAirportId": "7",
+      "destinationAirportId": "4",
+      "origin": "BJV",
+      "destination": "ADB",
+      "durationMinutes": 48
+    },
+    {
+      "id": "BJV-AYT",
+      "originAirportId": "7",
+      "destinationAirportId": "5",
+      "origin": "BJV",
+      "destination": "AYT",
+      "durationMinutes": 48
+    },
+    {
+      "id": "BJV-DLM",
+      "originAirportId": "7",
+      "destinationAirportId": "6",
+      "origin": "BJV",
+      "destination": "DLM",
+      "durationMinutes": 36
+    },
+    {
+      "id": "BJV-TZX",
+      "originAirportId": "7",
+      "destinationAirportId": "8",
+      "origin": "BJV",
+      "destination": "TZX",
+      "durationMinutes": 120
+    },
+    {
+      "id": "BJV-GZT",
+      "originAirportId": "7",
+      "destinationAirportId": "9",
+      "origin": "BJV",
+      "destination": "GZT",
+      "durationMinutes": 108
+    },
+    {
+      "id": "TZX-IST",
+      "originAirportId": "8",
+      "destinationAirportId": "1",
+      "origin": "TZX",
+      "destination": "IST",
+      "durationMinutes": 102
+    },
+    {
+      "id": "TZX-ADA",
+      "originAirportId": "8",
+      "destinationAirportId": "10",
+      "origin": "TZX",
+      "destination": "ADA",
+      "durationMinutes": 90
+    },
+    {
+      "id": "TZX-KYA",
+      "originAirportId": "8",
+      "destinationAirportId": "11",
+      "origin": "TZX",
+      "destination": "KYA",
+      "durationMinutes": 96
+    },
+    {
+      "id": "TZX-ASR",
+      "originAirportId": "8",
+      "destinationAirportId": "12",
+      "origin": "TZX",
+      "destination": "ASR",
+      "durationMinutes": 84
+    },
+    {
+      "id": "TZX-LHR",
+      "originAirportId": "8",
+      "destinationAirportId": "13",
+      "origin": "TZX",
+      "destination": "LHR",
+      "durationMinutes": 312
+    },
+    {
+      "id": "TZX-SAW",
+      "originAirportId": "8",
+      "destinationAirportId": "2",
+      "origin": "TZX",
+      "destination": "SAW",
+      "durationMinutes": 96
+    },
+    {
+      "id": "TZX-ESB",
+      "originAirportId": "8",
+      "destinationAirportId": "3",
+      "origin": "TZX",
+      "destination": "ESB",
+      "durationMinutes": 84
+    },
+    {
+      "id": "TZX-ADB",
+      "originAirportId": "8",
+      "destinationAirportId": "4",
+      "origin": "TZX",
+      "destination": "ADB",
+      "durationMinutes": 114
+    },
+    {
+      "id": "TZX-AYT",
+      "originAirportId": "8",
+      "destinationAirportId": "5",
+      "origin": "TZX",
+      "destination": "AYT",
+      "durationMinutes": 108
+    },
+    {
+      "id": "TZX-DLM",
+      "originAirportId": "8",
+      "destinationAirportId": "6",
+      "origin": "TZX",
+      "destination": "DLM",
+      "durationMinutes": 114
+    },
+    {
+      "id": "TZX-BJV",
+      "originAirportId": "8",
+      "destinationAirportId": "7",
+      "origin": "TZX",
+      "destination": "BJV",
+      "durationMinutes": 120
+    },
+    {
+      "id": "TZX-GZT",
+      "originAirportId": "8",
+      "destinationAirportId": "9",
+      "origin": "TZX",
+      "destination": "GZT",
+      "durationMinutes": 78
+    },
+    {
+      "id": "GZT-IST",
+      "originAirportId": "9",
+      "destinationAirportId": "1",
+      "origin": "GZT",
+      "destination": "IST",
+      "durationMinutes": 108
+    },
+    {
+      "id": "GZT-ADA",
+      "originAirportId": "9",
+      "destinationAirportId": "10",
+      "origin": "GZT",
+      "destination": "ADA",
+      "durationMinutes": 48
+    },
+    {
+      "id": "GZT-KYA",
+      "originAirportId": "9",
+      "destinationAirportId": "11",
+      "origin": "GZT",
+      "destination": "KYA",
+      "durationMinutes": 60
+    },
+    {
+      "id": "GZT-ASR",
+      "originAirportId": "9",
+      "destinationAirportId": "12",
+      "origin": "GZT",
+      "destination": "ASR",
+      "durationMinutes": 54
+    },
+    {
+      "id": "GZT-LHR",
+      "originAirportId": "9",
+      "destinationAirportId": "13",
+      "origin": "GZT",
+      "destination": "LHR",
+      "durationMinutes": 330
+    },
+    {
+      "id": "GZT-SAW",
+      "originAirportId": "9",
+      "destinationAirportId": "2",
+      "origin": "GZT",
+      "destination": "SAW",
+      "durationMinutes": 102
+    },
+    {
+      "id": "GZT-ESB",
+      "originAirportId": "9",
+      "destinationAirportId": "3",
+      "origin": "GZT",
+      "destination": "ESB",
+      "durationMinutes": 66
+    },
+    {
+      "id": "GZT-ADB",
+      "originAirportId": "9",
+      "destinationAirportId": "4",
+      "origin": "GZT",
+      "destination": "ADB",
+      "durationMinutes": 108
+    },
+    {
+      "id": "GZT-AYT",
+      "originAirportId": "9",
+      "destinationAirportId": "5",
+      "origin": "GZT",
+      "destination": "AYT",
+      "durationMinutes": 72
+    },
+    {
+      "id": "GZT-DLM",
+      "originAirportId": "9",
+      "destinationAirportId": "6",
+      "origin": "GZT",
+      "destination": "DLM",
+      "durationMinutes": 96
+    },
+    {
+      "id": "GZT-BJV",
+      "originAirportId": "9",
+      "destinationAirportId": "7",
+      "origin": "GZT",
+      "destination": "BJV",
+      "durationMinutes": 108
+    },
+    {
+      "id": "GZT-TZX",
+      "originAirportId": "9",
+      "destinationAirportId": "8",
+      "origin": "GZT",
+      "destination": "TZX",
+      "durationMinutes": 78
+    }
+  ]
+}
