@@ -11,6 +11,7 @@ const PERSONNEL_ROLES = ["Pilot", "Kabin Memuru"] as const;
 
 const PERSONNEL_SELECT = {
   id: true,
+  personnelNumber: true,
   name: true,
   role: true,
   genderId: true,

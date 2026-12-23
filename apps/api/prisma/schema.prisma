@@ -67,6 +67,7 @@ model Airport {
 
 model Personnel {
   id       String  @id @db.VarChar(20)
+  personnelNumber Int @unique @default(autoincrement())
   name     String  @db.VarChar(150)
   role     String  @db.VarChar(50)
   genderId String? @db.VarChar(10)
