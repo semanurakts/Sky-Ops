@@ -19,6 +19,7 @@ type TestRole = "SYSTEM_ADMIN" | "STAFF" | "PASSENGER";
 
 const createdUserIds: string[] = [];
 const createdFlightIds: string[] = [];
+const createdFlightNumberTestIds: string[] = [];
 const createdPersonnelIds: string[] = [];
 const createdAircraftIds: string[] = [];
 const createdRouteDurationIds: string[] = [];
@@ -285,6 +286,14 @@ after(async () => {
     });
   }
 
+  if (createdFlightNumberTestIds.length > 0) {
+  await prisma.flight.deleteMany({
+    where: {
+      id: { in: createdFlightNumberTestIds },
+    },
+  });
+}
+
 if (createdAircraftIds.length > 0) {
   await prisma.aircraft.deleteMany({
     where: { id: { in: createdAircraftIds } },
@@ -356,6 +365,95 @@ test("Unauthenticated users cannot list flights", async () => {
   const response = await request("/flights");
 
   assert.equal(response.status, 401);
+});
+
+test("Short flight numbers are padded to four digits", async () => {
+  const response = await request("/flights", {
+    role: "STAFF",
+    method: "POST",
+    origin: trustedOrigin,
+    body: makeFlightInput({
+      flightNumber: "27",
+      departureDate: dateInDays(30),
+      departureTime: "10:00",
+      gate: "N-27",
+    }),
+  });
+
+  assert.equal(response.status, 201);
+
+  const payload = await response.json() as {
+    flight: {
+      id: string;
+      flightNo: string;
+    };
+  };
+
+createdFlightNumberTestIds.push(payload.flight.id);
+
+  assert.equal(payload.flight.flightNo, `${airlineCode}-0027`);
+
+  const duplicateResponse = await request("/flights", {
+    role: "SYSTEM_ADMIN",
+    method: "POST",
+    origin: trustedOrigin,
+    body: makeFlightInput({
+      flightNumber: "0027",
+      departureDate: dateInDays(31),
+      departureTime: "11:00",
+      gate: "N-28",
+    }),
+  });
+
+  assert.equal(duplicateResponse.status, 409);
+  assert.equal(
+    await readError(duplicateResponse),
+    "DUPLICATE_FLIGHT_NUMBER",
+  );
+});
+
+test("Flight number 9999 is accepted", async () => {
+  const response = await request("/flights", {
+    role: "STAFF",
+    method: "POST",
+    origin: trustedOrigin,
+    body: makeFlightInput({
+      flightNumber: "9999",
+      departureDate: dateInDays(32),
+      departureTime: "12:00",
+      gate: "N-99",
+    }),
+  });
+
+  assert.equal(response.status, 201);
+
+  const payload = await response.json() as {
+    flight: {
+      id: string;
+      flightNo: string;
+    };
+  };
+
+createdFlightNumberTestIds.push(payload.flight.id);
+
+  assert.equal(payload.flight.flightNo, `${airlineCode}-9999`);
+});
+
+test("Flight numbers above 9999 and non-numeric values are rejected", async () => {
+  for (const flightNumber of ["10000", "AB27", "-1"]) {
+    const response = await request("/flights", {
+      role: "STAFF",
+      method: "POST",
+      origin: trustedOrigin,
+      body: makeFlightInput({ flightNumber }),
+    });
+
+    assert.equal(response.status, 400, `Expected ${flightNumber} to be rejected`);
+    assert.equal(
+      await readError(response),
+      "INVALID_FLIGHT_NUMBER",
+    );
+  }
 });
 
 test("PASSENGER cannot access flight management", async () => {
@@ -479,7 +577,9 @@ test("STAFF can create a valid flight", async () => {
     role: "STAFF",
     method: "POST",
     origin: trustedOrigin,
-    body: makeFlightInput(),
+    body: makeFlightInput({
+  flightNumber: "0000",
+}),
   });
 
   assert.equal(response.status, 201);
@@ -520,10 +620,11 @@ test("Duplicate active flight numbers are rejected", async () => {
     role: "SYSTEM_ADMIN",
     method: "POST",
     origin: trustedOrigin,
-    body: makeFlightInput({
-      departureTime: "16:00",
-      gate: "B-01",
-    }),
+body: makeFlightInput({
+  flightNumber: "0",
+  departureTime: "16:00",
+  gate: "B-01",
+}),
   });
 
   assert.equal(response.status, 409);
@@ -1146,7 +1247,7 @@ test("Flight operations automatically arrive flights after configured route dura
       flightNumber: "0097",
       departureDate,
       departureTime: "12:00",
-      gate: "AUTO-97",
+      gate: "X-97",
       pilotId: autoPilotId,
       crewIds: autoCrewIds,
     }),
@@ -1429,7 +1530,7 @@ test("Flight updates are rejected when they create an aircraft schedule conflict
       flightNumber: "0781",
       departureDate: testDate,
       departureTime: "09:00",
-      gate: "AIR-71",
+      gate: "Y-71",
     }),
   });
 
@@ -1501,7 +1602,7 @@ test("Flight updates are rejected when they create an aircraft schedule conflict
         flightNumber: "0781",
         departureDate: testDate,
         departureTime: "10:00",
-        gate: "AIR-72",
+        gate: "Y-72",
       }),
     },
   );

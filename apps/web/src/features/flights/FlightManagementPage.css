@@ -1503,7 +1503,7 @@
   z-index: 1800;
   display: flex;
   flex-direction: column;
-  max-height: 200px;
+  max-height: min(320px, 45vh);
   overflow-y: auto;
   padding: 4px 0;
   border: 1px solid #e2e8f0;
@@ -1807,4 +1807,272 @@
   .flight-pagination {
     justify-content: center;
   }
+}
+/* Flight modal title icon alignment */
+.flight-modal-header .flight-modal-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.flight-modal-title > i {
+  flex: 0 0 auto;
+  font-size: 18px;
+}
+
+.flight-number-preview {
+  display: block;
+  margin-top: 6px;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.flight-number-preview strong {
+  color: #2563eb;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+/* Flight number custom increment/decrement controls */
+.flight-number-control {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+
+.flight-number-control > input {
+  padding-right: 40px;
+}
+
+.flight-number-stepper {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  bottom: 4px;
+  width: 27px;
+  display: flex;
+  flex-direction: column;
+}
+
+.flight-number-stepper button {
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+  font-size: 9px;
+}
+
+.flight-number-stepper button:hover:not(:disabled) {
+  background: #eff4ff;
+  color: #2563eb;
+}
+
+.flight-number-stepper button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.flight-number-stepper button:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: -2px;
+}
+
+.flight-modal-section > .flight-definition-title {
+  margin-bottom: 10px;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 750;
+  letter-spacing: 0.1px;
+}
+
+/* Flight date input with calendar trigger */
+.flight-date-control {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.flight-date-control .flight-date-input {
+  width: 100%;
+  padding-right: 44px;
+  cursor: text;
+}
+
+.flight-date-calendar-trigger {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 15px;
+  cursor: pointer;
+  transition:
+    color 0.2s ease,
+    background 0.2s ease;
+}
+
+.flight-date-calendar-trigger:hover {
+  color: #64748b;
+  background: #f1f5f9;
+}
+
+.flight-date-calendar-trigger:focus-visible {
+  outline: 2px solid #93b4ed;
+  outline-offset: 2px;
+}
+
+
+/* Minimal flight date calendar */
+.flatpickr-calendar.flight-date-calendar {
+  z-index: 12000;
+  padding: 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+  font-family: inherit;
+}
+
+.flight-date-calendar .flatpickr-months {
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.flight-date-calendar .flatpickr-month {
+  height: 36px;
+  color: #334155;
+  fill: #334155;
+}
+
+.flight-date-calendar .flatpickr-current-month {
+  padding-top: 7px;
+  color: #334155;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.flight-date-calendar .flatpickr-prev-month,
+.flight-date-calendar .flatpickr-next-month {
+  color: #94a3b8;
+  fill: #94a3b8;
+  transition: color 0.2s ease;
+}
+
+.flight-date-calendar .flatpickr-prev-month:hover,
+.flight-date-calendar .flatpickr-next-month:hover {
+  color: #334155;
+  fill: #334155;
+}
+
+.flight-date-calendar .flatpickr-weekdays {
+  height: 30px;
+  background: transparent;
+}
+
+.flight-date-calendar .flatpickr-weekday {
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.flight-date-calendar .flatpickr-day {
+  height: 34px;
+  max-width: 34px;
+  line-height: 34px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: #475569;
+  font-size: 12px;
+}
+
+.flight-date-calendar .flatpickr-day:hover {
+  border-color: transparent;
+  background: #f1f5f9;
+}
+
+.flight-date-calendar .flatpickr-day.today:not(.selected) {
+  border-color: #cbd5e1;
+  color: #2563eb;
+  font-weight: 700;
+}
+
+.flight-date-calendar .flatpickr-day.selected,
+.flight-date-calendar .flatpickr-day.selected:hover {
+  border-color: #2563eb;
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.flight-date-calendar .flatpickr-day.disabled,
+.flight-date-calendar .flatpickr-day.prevMonthDay,
+.flight-date-calendar .flatpickr-day.nextMonthDay {
+  color: #cbd5e1;
+}
+
+/* Flight time input and picker trigger */
+.flight-time-control {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.flight-time-control .flight-time-input {
+  width: 100%;
+  min-height: 45px;
+  padding: 0 46px 0 12px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: normal;
+  color: #343a40;
+}
+
+.flight-time-control .flight-time-input::placeholder {
+  color: #94a3b8;
+  opacity: 1;
+}
+
+.flight-time-control .flight-time-trigger {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.flight-time-control .flight-time-trigger:hover {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.flight-time-control .flight-time-trigger:focus-visible {
+  outline: 2px solid #93b4ed;
+  outline-offset: 2px;
 }

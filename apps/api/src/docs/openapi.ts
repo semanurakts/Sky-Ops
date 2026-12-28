@@ -1555,7 +1555,11 @@ const openApiDocument = {
           flightNumber: {
             type: "string",
             pattern: "^\\d{1,4}$",
-            example: "9876",
+            minLength: 1,
+            maxLength: 4,
+            example: "0027",
+              description:
+    "Enter 1-4 digits. The value is zero-padded to four digits. 0 and 0000 are normalized to 0001.",
           },
           originAirportId: { type: "string", maxLength: 20 },
           destinationAirportId: { type: "string", maxLength: 20 },
@@ -1565,7 +1569,14 @@ const openApiDocument = {
             pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$",
             example: "14:30",
           },
-          gate: { type: "string", maxLength: 20 },
+          gate: {
+  type: "string",
+  pattern: "^[A-Z]-(0[1-9]|[1-9][0-9])$",
+  minLength: 4,
+  maxLength: 4,
+  example: "A-01",
+  description: "One uppercase letter followed by a hyphen and a number from 01 to 99.",
+},
           pilotId: { type: "string", maxLength: 20 },
           crewIds: {
             type: "array",
