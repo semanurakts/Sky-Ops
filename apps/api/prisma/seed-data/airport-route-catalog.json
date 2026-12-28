@@ -1131,7 +1131,71 @@
       "durationMinutes": 96,
       "verifiedAt": "2026-12-28",
       "source": "https://www.airlineinformation.com/SAW-TZX"
-    }
+    },
+    {
+      "id": "SAW-ORY",
+      "originCode": "SAW",
+      "destinationCode": "ORY",
+      "durationMinutes": 225,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.airlineinformation.com/SAW-ORY?date=2026-12-28&route=nonstop-61758"
+    },
+{
+  "id": "ORY-SAW",
+  "originCode": "ORY",
+  "destinationCode": "SAW",
+  "durationMinutes": 210,
+  "verifiedAt": "2026-12-28",
+  "source": "https://www.airlineinformation.com/ORY-SAW?date=2026-12-28"
+},
+{
+  "id": "YYZ-IST",
+  "originCode": "YYZ",
+  "destinationCode": "IST",
+  "durationMinutes": 605,
+  "verifiedAt": "2026-12-28",
+  "source": "https://www.flight.info/TK18"
+},
+{
+  "id": "IST-YYZ",
+  "originCode": "IST",
+  "destinationCode": "YYZ",
+  "durationMinutes": 655,
+  "verifiedAt": "2026-12-28",
+  "source": "https://www.airlineinformation.com/IST-YYZ?date=2026-12-28"
+},
+{
+  "id": "ICN-IST",
+  "originCode": "ICN",
+  "destinationCode": "IST",
+  "durationMinutes": 710,
+  "verifiedAt": "2026-12-28",
+  "source": "https://flyteam.jp/en/airline_route/icn_ist/flight_schedule/2026/12"
+},
+{
+  "id": "IST-ICN",
+  "originCode": "IST",
+  "destinationCode": "ICN",
+  "durationMinutes": 600,
+  "verifiedAt": "2026-12-28",
+  "source": "https://www.airlineinformation.com/IST-ICN?date=2026-12-28"
+},
+{
+  "id": "PEK-IST",
+  "originCode": "PEK",
+  "destinationCode": "IST",
+  "durationMinutes": 635,
+  "verifiedAt": "2026-12-28",
+  "source": "https://flyteam.jp/en/airline_route/pek_ist/flight_schedule/2026/12"
+},
+{
+  "id": "IST-PEK",
+  "originCode": "IST",
+  "destinationCode": "PEK",
+  "durationMinutes": 545,
+  "verifiedAt": "2026-12-28",
+  "source": "https://2lnr.com/routes/ist-pek"
+}
   ],
   "excludedRoutePairs": [
     {
