@@ -24,18 +24,37 @@ interface RouteCatalogEntry {
   source: string;
 }
 
+type ExcludedRouteClassification =
+  | "NO_DIRECT_SERVICE_IN_REVIEW_WINDOW"
+  | "SEASONAL_OUTSIDE_REVIEW_WINDOW"
+  | "AIRPORT_CLOSED_TO_SCHEDULED_PASSENGER_TRAFFIC"
+  | "SAME_CITY_AIRPORTS";
+
+interface ExcludedRoutePairEntry {
+  originCode: string;
+  destinationCode: string;
+  classification: ExcludedRouteClassification;
+  reviewedAt: string;
+  reviewWindowStart?: string;
+  reviewWindowEnd?: string;
+  reason: string;
+  source?: string;
+}
+
 interface AirportRouteCatalog {
   version: number;
   verifiedAt: string;
   airports: AirportCatalogEntry[];
   routes: RouteCatalogEntry[];
+  excludedRoutePairs: ExcludedRoutePairEntry[];
 }
 
 function validateCatalog(catalog: AirportRouteCatalog): void {
   if (
     catalog.version !== 1 ||
     !Array.isArray(catalog.airports) ||
-    !Array.isArray(catalog.routes)
+    !Array.isArray(catalog.routes) ||
+    !Array.isArray(catalog.excludedRoutePairs)
   ) {
     throw new Error("Invalid airport route catalog structure.");
   }
@@ -91,6 +110,60 @@ function validateCatalog(catalog: AirportRouteCatalog): void {
 
     routeIds.add(route.id);
     routePairs.add(pair);
+  }
+
+    const allowedClassifications = new Set<string>([
+    "NO_DIRECT_SERVICE_IN_REVIEW_WINDOW",
+    "SEASONAL_OUTSIDE_REVIEW_WINDOW",
+    "AIRPORT_CLOSED_TO_SCHEDULED_PASSENGER_TRAFFIC",
+    "SAME_CITY_AIRPORTS",
+  ]);
+
+  const excludedPairKeys = new Set<string>();
+
+  for (const excluded of catalog.excludedRoutePairs) {
+    const pairKey = [
+      excluded.originCode,
+      excluded.destinationCode,
+    ].sort().join("|");
+
+    if (
+      !/^[A-Z]{3}$/.test(excluded.originCode) ||
+      !/^[A-Z]{3}$/.test(excluded.destinationCode) ||
+      excluded.originCode === excluded.destinationCode ||
+      !allowedClassifications.has(excluded.classification) ||
+      !excluded.reviewedAt ||
+      !excluded.reason?.trim() ||
+      Boolean(excluded.reviewWindowStart) !==
+        Boolean(excluded.reviewWindowEnd) ||
+      (excluded.source &&
+        !/^https?:\/\//.test(excluded.source))
+    ) {
+      throw new Error(
+        `Invalid excluded route definition: ${pairKey}`,
+      );
+    }
+
+    if (excludedPairKeys.has(pairKey)) {
+      throw new Error(
+        `Duplicate excluded route pair: ${pairKey}`,
+      );
+    }
+
+    if (
+      routePairs.has(
+        `${excluded.originCode}|${excluded.destinationCode}`,
+      ) ||
+      routePairs.has(
+        `${excluded.destinationCode}|${excluded.originCode}`,
+      )
+    ) {
+      throw new Error(
+        `Route cannot be both active and excluded: ${pairKey}`,
+      );
+    }
+
+    excludedPairKeys.add(pairKey);
   }
 }
 
@@ -239,14 +312,18 @@ async function main(): Promise<void> {
         }
 
         // Build the airport lookup used by route definitions.
-        const routeCodes = [
-          ...new Set(
-            catalog.routes.flatMap((route) => [
-              route.originCode,
-              route.destinationCode,
-            ]),
-          ),
-        ];
+const routeCodes = [
+  ...new Set([
+    ...catalog.routes.flatMap((route) => [
+      route.originCode,
+      route.destinationCode,
+    ]),
+    ...catalog.excludedRoutePairs.flatMap((route) => [
+      route.originCode,
+      route.destinationCode,
+    ]),
+  ]),
+];
 
         const existingRouteAirports =
           await tx.airport.findMany({
@@ -347,11 +424,113 @@ async function main(): Promise<void> {
           });
         }
 
+                const exclusionPlans: Array<{
+          exclusion: ExcludedRoutePairEntry;
+          routeIds: string[];
+        }> = [];
+
+        for (const exclusion of catalog.excludedRoutePairs) {
+          const origin = airportLookup.get(
+            exclusion.originCode,
+          );
+
+          const destination = airportLookup.get(
+            exclusion.destinationCode,
+          );
+
+          if (!origin || !destination) {
+            throw new Error(
+              `Missing airport for excluded pair: ${exclusion.originCode}-${exclusion.destinationCode}`,
+            );
+          }
+
+          if (
+            exclusion.classification === "SAME_CITY_AIRPORTS" &&
+            origin.cityId !== destination.cityId
+          ) {
+            throw new Error(
+              `Same-city classification is invalid: ${exclusion.originCode}-${exclusion.destinationCode}`,
+            );
+          }
+
+          if (
+            exclusion.classification ===
+              "AIRPORT_CLOSED_TO_SCHEDULED_PASSENGER_TRAFFIC" &&
+            exclusion.originCode !== "ADA" &&
+            exclusion.destinationCode !== "ADA"
+          ) {
+            throw new Error(
+              `Closed-airport classification is invalid: ${exclusion.originCode}-${exclusion.destinationCode}`,
+            );
+          }
+
+          const existingRoutes = await tx.routeDuration.findMany({
+            where: {
+              OR: [
+                {
+                  originAirportId: origin.id,
+                  destinationAirportId: destination.id,
+                },
+                {
+                  originAirportId: destination.id,
+                  destinationAirportId: origin.id,
+                },
+              ],
+            },
+            select: {
+              id: true,
+              originAirportId: true,
+              destinationAirportId: true,
+            },
+          });
+
+          const flightReferences = await Promise.all(
+            existingRoutes.map(async (route) => ({
+              routeId: route.id,
+              count: await tx.flight.count({
+                where: {
+                  originAirportId: route.originAirportId,
+                  destinationAirportId: route.destinationAirportId,
+                },
+              }),
+            })),
+          );
+
+          const referencedRoutes = flightReferences.filter(
+            (route) => route.count > 0,
+          );
+
+          if (referencedRoutes.length > 0) {
+            throw new Error(
+              `Cannot remove routes referenced by flights: ${referencedRoutes
+                .map((route) => `${route.routeId} (${route.count})`)
+                .join(", ")}`,
+            );
+          }
+
+          exclusionPlans.push({
+            exclusion,
+            routeIds: existingRoutes.map((route) => route.id),
+          });
+        }
+
         console.log("\nAirport route seed validation passed.");
         console.log("Mode:", dryRun ? "DRY RUN" : "APPLY");
         console.log("New cities:", citiesToCreate.length);
         console.log("New airports:", airportsToCreate.length);
         console.log("Routes checked:", routePlans.length);
+                console.log(
+          "Excluded route pairs checked:",
+          exclusionPlans.length,
+        );
+
+        console.log(
+          "Existing routes to delete:",
+          exclusionPlans.reduce(
+            (total, plan) => total + plan.routeIds.length,
+            0,
+          ),
+        );
 
         if (dryRun) {
           console.log("\nNo database records were changed.");
@@ -393,6 +572,32 @@ async function main(): Promise<void> {
             },
           });
         }
+        let deletedRouteCount = 0;
+
+        for (const plan of exclusionPlans) {
+          if (plan.routeIds.length === 0) {
+            continue;
+          }
+
+          const deleted = await tx.routeDuration.deleteMany({
+            where: {
+              id: { in: plan.routeIds },
+            },
+          });
+
+          if (deleted.count !== plan.routeIds.length) {
+            throw new Error(
+              `Unexpected deletion count for ${plan.exclusion.originCode}-${plan.exclusion.destinationCode}`,
+            );
+          }
+
+          deletedRouteCount += deleted.count;
+        }
+
+        console.log(
+          "Excluded routes removed:",
+          deletedRouteCount,
+        );
 
         console.log("\nAirport route seed applied successfully.");
       },

@@ -523,6 +523,1008 @@
       "durationMinutes": 90,
       "verifiedAt": "2026-12-23",
       "source": "https://www.flightsfrom.com/VAN-COV"
+    },
+    {
+      "id": "ADB-VAN",
+      "originCode": "ADB",
+      "destinationCode": "VAN",
+      "durationMinutes": 130,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.airlineinformation.com/ADB-VAN?date=2026-12-28&route=nonstop-734"
+    },
+    {
+      "id": "VAN-ADB",
+      "originCode": "VAN",
+      "destinationCode": "ADB",
+      "durationMinutes": 150,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.airlineinformation.com/VAN-ADB?date=2026-12-28&direction=outbound&route=nonstop-73239"
+    },
+    {
+      "id": "AYT-VAN",
+      "originCode": "AYT",
+      "destinationCode": "VAN",
+      "durationMinutes": 110,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.airlineinformation.com/AYT-VAN?date=2027-01-03&route=nonstop-4774"
+    },
+    {
+      "id": "VAN-AYT",
+      "originCode": "VAN",
+      "destinationCode": "AYT",
+      "durationMinutes": 135,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.flight.info/XQ7615"
+    },
+    {
+      "id": "ESB-VAN",
+      "originCode": "ESB",
+      "destinationCode": "VAN",
+      "durationMinutes": 100,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.airlineinformation.com/ESB-VAN?date=2026-12-30&route=nonstop-177400"
+    },
+    {
+      "id": "VAN-ESB",
+      "originCode": "VAN",
+      "destinationCode": "ESB",
+      "durationMinutes": 110,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.airlineinformation.com/VAN-ESB?date=2026-12-28&direction=outbound&route=nonstop-179386"
+    },
+    {
+      "id": "IST-VAN",
+      "originCode": "IST",
+      "destinationCode": "VAN",
+      "durationMinutes": 130,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.airlineinformation.com/IST-VAN?date=2026-12-28&route=nonstop-33905"
+    },
+    {
+      "id": "VAN-IST",
+      "originCode": "VAN",
+      "destinationCode": "IST",
+      "durationMinutes": 150,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.flight.info/TK2747"
+    },
+    {
+      "id": "SAW-VAN",
+      "originCode": "SAW",
+      "destinationCode": "VAN",
+      "durationMinutes": 125,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.airlineinformation.com/SAW-VAN?date=2026-12-28&route=nonstop-178912"
+    },
+    {
+      "id": "VAN-SAW",
+      "originCode": "VAN",
+      "destinationCode": "SAW",
+      "durationMinutes": 150,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.flight.info/VF3349"
+    },
+    {
+      "id": "ADB-TZX",
+      "originCode": "ADB",
+      "destinationCode": "TZX",
+      "durationMinutes": 114,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/ADB-TZX"
+    },
+    {
+      "id": "TZX-ADB",
+      "originCode": "TZX",
+      "destinationCode": "ADB",
+      "durationMinutes": 114,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/TZX-ADB"
+    },
+    {
+      "id": "GZT-TZX",
+      "originCode": "GZT",
+      "destinationCode": "TZX",
+      "durationMinutes": 78,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/GZT-TZX"
+    },
+    {
+      "id": "TZX-GZT",
+      "originCode": "TZX",
+      "destinationCode": "GZT",
+      "durationMinutes": 78,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/TZX-GZT"
+    },
+    {
+      "id": "ADB-ASR",
+      "originCode": "ADB",
+      "destinationCode": "ASR",
+      "durationMinutes": 96,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.airlineinformation.com/ADB-ASR"
+    },
+    {
+      "id": "ASR-ADB",
+      "originCode": "ASR",
+      "destinationCode": "ADB",
+      "durationMinutes": 96,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.airlineinformation.com/ADB-ASR"
+    },
+    {
+      "id": "ADB-AYT",
+      "originCode": "ADB",
+      "destinationCode": "AYT",
+      "durationMinutes": 60,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/ADB-AYT"
+    },
+    {
+      "id": "AYT-ADB",
+      "originCode": "AYT",
+      "destinationCode": "ADB",
+      "durationMinutes": 60,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/ADB-AYT"
+    },
+    {
+      "id": "ADB-ESB",
+      "originCode": "ADB",
+      "destinationCode": "ESB",
+      "durationMinutes": 72,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.airlineinformation.com/ADB-ESB"
+    },
+    {
+      "id": "ESB-ADB",
+      "originCode": "ESB",
+      "destinationCode": "ADB",
+      "durationMinutes": 72,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.airlineinformation.com/ADB-ESB"
+    },
+    {
+      "id": "ADB-GZT",
+      "originCode": "ADB",
+      "destinationCode": "GZT",
+      "durationMinutes": 108,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.airlineinformation.com/ADB-GZT"
+    },
+    {
+      "id": "GZT-ADB",
+      "originCode": "GZT",
+      "destinationCode": "ADB",
+      "durationMinutes": 108,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.airlineinformation.com/ADB-GZT"
+    },
+    {
+      "id": "ADB-IST",
+      "originCode": "ADB",
+      "destinationCode": "IST",
+      "durationMinutes": 66,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/ADB-IST"
+    },
+    {
+      "id": "IST-ADB",
+      "originCode": "IST",
+      "destinationCode": "ADB",
+      "durationMinutes": 66,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/ADB-IST"
+    },
+    {
+      "id": "ADB-SAW",
+      "originCode": "ADB",
+      "destinationCode": "SAW",
+      "durationMinutes": 66,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/ADB-SAW"
+    },
+    {
+      "id": "SAW-ADB",
+      "originCode": "SAW",
+      "destinationCode": "ADB",
+      "durationMinutes": 66,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/ADB-SAW"
+    },
+    {
+      "id": "ASR-AYT",
+      "originCode": "ASR",
+      "destinationCode": "AYT",
+      "durationMinutes": 72,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.airlineinformation.com/ASR-AYT"
+    },
+    {
+      "id": "AYT-ASR",
+      "originCode": "AYT",
+      "destinationCode": "ASR",
+      "durationMinutes": 72,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.airlineinformation.com/ASR-AYT"
+    },
+    {
+      "id": "ASR-IST",
+      "originCode": "ASR",
+      "destinationCode": "IST",
+      "durationMinutes": 84,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.airlineinformation.com/ASR-IST"
+    },
+    {
+      "id": "IST-ASR",
+      "originCode": "IST",
+      "destinationCode": "ASR",
+      "durationMinutes": 84,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.airlineinformation.com/ASR-IST"
+    },
+    {
+      "id": "ASR-SAW",
+      "originCode": "ASR",
+      "destinationCode": "SAW",
+      "durationMinutes": 78,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/ASR-SAW"
+    },
+    {
+      "id": "SAW-ASR",
+      "originCode": "SAW",
+      "destinationCode": "ASR",
+      "durationMinutes": 78,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/ASR-SAW"
+    },
+    {
+      "id": "AYT-ESB",
+      "originCode": "AYT",
+      "destinationCode": "ESB",
+      "durationMinutes": 66,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.airlineinformation.com/AYT-ESB"
+    },
+    {
+      "id": "ESB-AYT",
+      "originCode": "ESB",
+      "destinationCode": "AYT",
+      "durationMinutes": 66,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.airlineinformation.com/AYT-ESB"
+    },
+    {
+      "id": "AYT-GZT",
+      "originCode": "AYT",
+      "destinationCode": "GZT",
+      "durationMinutes": 72,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/AYT-GZT"
+    },
+    {
+      "id": "GZT-AYT",
+      "originCode": "GZT",
+      "destinationCode": "AYT",
+      "durationMinutes": 72,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/AYT-GZT"
+    },
+    {
+      "id": "AYT-IST",
+      "originCode": "AYT",
+      "destinationCode": "IST",
+      "durationMinutes": 90,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/AYT-IST"
+    },
+    {
+      "id": "IST-AYT",
+      "originCode": "IST",
+      "destinationCode": "AYT",
+      "durationMinutes": 90,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/AYT-IST"
+    },
+    {
+      "id": "AYT-SAW",
+      "originCode": "AYT",
+      "destinationCode": "SAW",
+      "durationMinutes": 72,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/AYT-SAW"
+    },
+    {
+      "id": "SAW-AYT",
+      "originCode": "SAW",
+      "destinationCode": "AYT",
+      "durationMinutes": 72,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/AYT-SAW"
+    },
+    {
+      "id": "AYT-TZX",
+      "originCode": "AYT",
+      "destinationCode": "TZX",
+      "durationMinutes": 108,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.airlineinformation.com/AYT-TZX"
+    },
+    {
+      "id": "TZX-AYT",
+      "originCode": "TZX",
+      "destinationCode": "AYT",
+      "durationMinutes": 108,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.airlineinformation.com/AYT-TZX"
+    },
+    {
+      "id": "BJV-ESB",
+      "originCode": "BJV",
+      "destinationCode": "ESB",
+      "durationMinutes": 78,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.airlineinformation.com/BJV-ESB"
+    },
+    {
+      "id": "ESB-BJV",
+      "originCode": "ESB",
+      "destinationCode": "BJV",
+      "durationMinutes": 78,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.airlineinformation.com/BJV-ESB"
+    },
+    {
+      "id": "BJV-IST",
+      "originCode": "BJV",
+      "destinationCode": "IST",
+      "durationMinutes": 72,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/BJV-IST"
+    },
+    {
+      "id": "IST-BJV",
+      "originCode": "IST",
+      "destinationCode": "BJV",
+      "durationMinutes": 72,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/BJV-IST"
+    },
+    {
+      "id": "BJV-SAW",
+      "originCode": "BJV",
+      "destinationCode": "SAW",
+      "durationMinutes": 72,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/BJV-SAW"
+    },
+    {
+      "id": "SAW-BJV",
+      "originCode": "SAW",
+      "destinationCode": "BJV",
+      "durationMinutes": 72,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/BJV-SAW"
+    },
+    {
+      "id": "DLM-ESB",
+      "originCode": "DLM",
+      "destinationCode": "ESB",
+      "durationMinutes": 72,
+      "verifiedAt": "2026-12-28",
+      "source": "https://2lnr.com/routes/dlm-esb"
+    },
+    {
+      "id": "ESB-DLM",
+      "originCode": "ESB",
+      "destinationCode": "DLM",
+      "durationMinutes": 72,
+      "verifiedAt": "2026-12-28",
+      "source": "https://2lnr.com/routes/dlm-esb"
+    },
+    {
+      "id": "DLM-IST",
+      "originCode": "DLM",
+      "destinationCode": "IST",
+      "durationMinutes": 78,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/DLM-IST"
+    },
+    {
+      "id": "IST-DLM",
+      "originCode": "IST",
+      "destinationCode": "DLM",
+      "durationMinutes": 78,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/DLM-IST"
+    },
+    {
+      "id": "DLM-SAW",
+      "originCode": "DLM",
+      "destinationCode": "SAW",
+      "durationMinutes": 78,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/DLM-SAW"
+    },
+    {
+      "id": "SAW-DLM",
+      "originCode": "SAW",
+      "destinationCode": "DLM",
+      "durationMinutes": 78,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/DLM-SAW"
+    },
+    {
+      "id": "ESB-GZT",
+      "originCode": "ESB",
+      "destinationCode": "GZT",
+      "durationMinutes": 66,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.airlineinformation.com/ESB-GZT"
+    },
+    {
+      "id": "GZT-ESB",
+      "originCode": "GZT",
+      "destinationCode": "ESB",
+      "durationMinutes": 66,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.airlineinformation.com/ESB-GZT"
+    },
+    {
+      "id": "ESB-IST",
+      "originCode": "ESB",
+      "destinationCode": "IST",
+      "durationMinutes": 60,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/ESB-IST"
+    },
+    {
+      "id": "IST-ESB",
+      "originCode": "IST",
+      "destinationCode": "ESB",
+      "durationMinutes": 60,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/ESB-IST"
+    },
+    {
+      "id": "ESB-SAW",
+      "originCode": "ESB",
+      "destinationCode": "SAW",
+      "durationMinutes": 60,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/ESB-SAW"
+    },
+    {
+      "id": "SAW-ESB",
+      "originCode": "SAW",
+      "destinationCode": "ESB",
+      "durationMinutes": 60,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/ESB-SAW"
+    },
+    {
+      "id": "ESB-TZX",
+      "originCode": "ESB",
+      "destinationCode": "TZX",
+      "durationMinutes": 84,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/ESB-TZX"
+    },
+    {
+      "id": "TZX-ESB",
+      "originCode": "TZX",
+      "destinationCode": "ESB",
+      "durationMinutes": 84,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/ESB-TZX"
+    },
+    {
+      "id": "GZT-IST",
+      "originCode": "GZT",
+      "destinationCode": "IST",
+      "durationMinutes": 108,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/GZT-IST"
+    },
+    {
+      "id": "IST-GZT",
+      "originCode": "IST",
+      "destinationCode": "GZT",
+      "durationMinutes": 108,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/GZT-IST"
+    },
+    {
+      "id": "GZT-SAW",
+      "originCode": "GZT",
+      "destinationCode": "SAW",
+      "durationMinutes": 102,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/GZT-SAW"
+    },
+    {
+      "id": "SAW-GZT",
+      "originCode": "SAW",
+      "destinationCode": "GZT",
+      "durationMinutes": 102,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/GZT-SAW"
+    },
+    {
+      "id": "IST-KYA",
+      "originCode": "IST",
+      "destinationCode": "KYA",
+      "durationMinutes": 72,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/IST-KYA"
+    },
+    {
+      "id": "KYA-IST",
+      "originCode": "KYA",
+      "destinationCode": "IST",
+      "durationMinutes": 72,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/IST-KYA"
+    },
+    {
+      "id": "IST-LHR",
+      "originCode": "IST",
+      "destinationCode": "LHR",
+      "durationMinutes": 246,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/IST-LHR"
+    },
+    {
+      "id": "LHR-IST",
+      "originCode": "LHR",
+      "destinationCode": "IST",
+      "durationMinutes": 246,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/IST-LHR"
+    },
+    {
+      "id": "IST-TZX",
+      "originCode": "IST",
+      "destinationCode": "TZX",
+      "durationMinutes": 102,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/IST-TZX"
+    },
+    {
+      "id": "TZX-IST",
+      "originCode": "TZX",
+      "destinationCode": "IST",
+      "durationMinutes": 102,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/IST-TZX"
+    },
+    {
+      "id": "KYA-SAW",
+      "originCode": "KYA",
+      "destinationCode": "SAW",
+      "durationMinutes": 66,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/KYA-SAW"
+    },
+    {
+      "id": "SAW-KYA",
+      "originCode": "SAW",
+      "destinationCode": "KYA",
+      "durationMinutes": 66,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.directflights.com/KYA-SAW"
+    },
+    {
+      "id": "SAW-TZX",
+      "originCode": "SAW",
+      "destinationCode": "TZX",
+      "durationMinutes": 96,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.airlineinformation.com/SAW-TZX"
+    },
+    {
+      "id": "TZX-SAW",
+      "originCode": "TZX",
+      "destinationCode": "SAW",
+      "durationMinutes": 96,
+      "verifiedAt": "2026-12-28",
+      "source": "https://www.airlineinformation.com/SAW-TZX"
+    }
+  ],
+  "excludedRoutePairs": [
+    {
+      "originCode": "ADB",
+      "destinationCode": "BJV",
+      "classification": "NO_DIRECT_SERVICE_IN_REVIEW_WINDOW",
+      "reviewedAt": "2026-12-28",
+      "reviewWindowStart": "2026-12-28",
+      "reviewWindowEnd": "2027-01-03",
+      "reason": "No scheduled nonstop service identified in the reviewed winter timetable."
+    },
+    {
+      "originCode": "ADB",
+      "destinationCode": "DLM",
+      "classification": "NO_DIRECT_SERVICE_IN_REVIEW_WINDOW",
+      "reviewedAt": "2026-12-28",
+      "reviewWindowStart": "2026-12-28",
+      "reviewWindowEnd": "2027-01-03",
+      "reason": "No scheduled nonstop service identified in the reviewed winter timetable."
+    },
+    {
+      "originCode": "ADB",
+      "destinationCode": "LHR",
+      "classification": "NO_DIRECT_SERVICE_IN_REVIEW_WINDOW",
+      "reviewedAt": "2026-12-28",
+      "reviewWindowStart": "2026-12-28",
+      "reviewWindowEnd": "2027-01-03",
+      "reason": "No scheduled nonstop service identified in the reviewed winter timetable."
+    },
+    {
+      "originCode": "ASR",
+      "destinationCode": "BJV",
+      "classification": "NO_DIRECT_SERVICE_IN_REVIEW_WINDOW",
+      "reviewedAt": "2026-12-28",
+      "reviewWindowStart": "2026-12-28",
+      "reviewWindowEnd": "2027-01-03",
+      "reason": "No scheduled nonstop service identified in the reviewed winter timetable."
+    },
+    {
+      "originCode": "ASR",
+      "destinationCode": "DLM",
+      "classification": "NO_DIRECT_SERVICE_IN_REVIEW_WINDOW",
+      "reviewedAt": "2026-12-28",
+      "reviewWindowStart": "2026-12-28",
+      "reviewWindowEnd": "2027-01-03",
+      "reason": "No scheduled nonstop service identified in the reviewed winter timetable."
+    },
+    {
+      "originCode": "ASR",
+      "destinationCode": "LHR",
+      "classification": "NO_DIRECT_SERVICE_IN_REVIEW_WINDOW",
+      "reviewedAt": "2026-12-28",
+      "reviewWindowStart": "2026-12-28",
+      "reviewWindowEnd": "2027-01-03",
+      "reason": "No scheduled nonstop service identified in the reviewed winter timetable."
+    },
+    {
+      "originCode": "ASR",
+      "destinationCode": "TZX",
+      "classification": "NO_DIRECT_SERVICE_IN_REVIEW_WINDOW",
+      "reviewedAt": "2026-12-28",
+      "reviewWindowStart": "2026-12-28",
+      "reviewWindowEnd": "2027-01-03",
+      "reason": "No scheduled nonstop service identified in the reviewed winter timetable."
+    },
+    {
+      "originCode": "AYT",
+      "destinationCode": "BJV",
+      "classification": "NO_DIRECT_SERVICE_IN_REVIEW_WINDOW",
+      "reviewedAt": "2026-12-28",
+      "reviewWindowStart": "2026-12-28",
+      "reviewWindowEnd": "2027-01-03",
+      "reason": "No scheduled nonstop service identified in the reviewed winter timetable."
+    },
+    {
+      "originCode": "AYT",
+      "destinationCode": "DLM",
+      "classification": "NO_DIRECT_SERVICE_IN_REVIEW_WINDOW",
+      "reviewedAt": "2026-12-28",
+      "reviewWindowStart": "2026-12-28",
+      "reviewWindowEnd": "2027-01-03",
+      "reason": "No scheduled nonstop service identified in the reviewed winter timetable."
+    },
+    {
+      "originCode": "AYT",
+      "destinationCode": "KYA",
+      "classification": "NO_DIRECT_SERVICE_IN_REVIEW_WINDOW",
+      "reviewedAt": "2026-12-28",
+      "reviewWindowStart": "2026-12-28",
+      "reviewWindowEnd": "2027-01-03",
+      "reason": "No scheduled nonstop service identified in the reviewed winter timetable."
+    },
+    {
+      "originCode": "AYT",
+      "destinationCode": "LHR",
+      "classification": "NO_DIRECT_SERVICE_IN_REVIEW_WINDOW",
+      "reviewedAt": "2026-12-28",
+      "reviewWindowStart": "2026-12-28",
+      "reviewWindowEnd": "2027-01-03",
+      "reason": "No scheduled nonstop service identified in the reviewed winter timetable."
+    },
+    {
+      "originCode": "BJV",
+      "destinationCode": "GZT",
+      "classification": "NO_DIRECT_SERVICE_IN_REVIEW_WINDOW",
+      "reviewedAt": "2026-12-28",
+      "reviewWindowStart": "2026-12-28",
+      "reviewWindowEnd": "2027-01-03",
+      "reason": "No scheduled nonstop service identified in the reviewed winter timetable."
+    },
+    {
+      "originCode": "BJV",
+      "destinationCode": "KYA",
+      "classification": "NO_DIRECT_SERVICE_IN_REVIEW_WINDOW",
+      "reviewedAt": "2026-12-28",
+      "reviewWindowStart": "2026-12-28",
+      "reviewWindowEnd": "2027-01-03",
+      "reason": "No scheduled nonstop service identified in the reviewed winter timetable."
+    },
+    {
+      "originCode": "BJV",
+      "destinationCode": "TZX",
+      "classification": "NO_DIRECT_SERVICE_IN_REVIEW_WINDOW",
+      "reviewedAt": "2026-12-28",
+      "reviewWindowStart": "2026-12-28",
+      "reviewWindowEnd": "2027-01-03",
+      "reason": "No scheduled nonstop service identified in the reviewed winter timetable."
+    },
+    {
+      "originCode": "DLM",
+      "destinationCode": "GZT",
+      "classification": "NO_DIRECT_SERVICE_IN_REVIEW_WINDOW",
+      "reviewedAt": "2026-12-28",
+      "reviewWindowStart": "2026-12-28",
+      "reviewWindowEnd": "2027-01-03",
+      "reason": "No scheduled nonstop service identified in the reviewed winter timetable."
+    },
+    {
+      "originCode": "DLM",
+      "destinationCode": "KYA",
+      "classification": "NO_DIRECT_SERVICE_IN_REVIEW_WINDOW",
+      "reviewedAt": "2026-12-28",
+      "reviewWindowStart": "2026-12-28",
+      "reviewWindowEnd": "2027-01-03",
+      "reason": "No scheduled nonstop service identified in the reviewed winter timetable."
+    },
+    {
+      "originCode": "DLM",
+      "destinationCode": "TZX",
+      "classification": "NO_DIRECT_SERVICE_IN_REVIEW_WINDOW",
+      "reviewedAt": "2026-12-28",
+      "reviewWindowStart": "2026-12-28",
+      "reviewWindowEnd": "2027-01-03",
+      "reason": "No scheduled nonstop service identified in the reviewed winter timetable."
+    },
+    {
+      "originCode": "ESB",
+      "destinationCode": "KYA",
+      "classification": "NO_DIRECT_SERVICE_IN_REVIEW_WINDOW",
+      "reviewedAt": "2026-12-28",
+      "reviewWindowStart": "2026-12-28",
+      "reviewWindowEnd": "2027-01-03",
+      "reason": "No scheduled nonstop service identified in the reviewed winter timetable."
+    },
+    {
+      "originCode": "ESB",
+      "destinationCode": "LHR",
+      "classification": "NO_DIRECT_SERVICE_IN_REVIEW_WINDOW",
+      "reviewedAt": "2026-12-28",
+      "reviewWindowStart": "2026-12-28",
+      "reviewWindowEnd": "2027-01-03",
+      "reason": "No scheduled nonstop service identified in the reviewed winter timetable."
+    },
+    {
+      "originCode": "GZT",
+      "destinationCode": "KYA",
+      "classification": "NO_DIRECT_SERVICE_IN_REVIEW_WINDOW",
+      "reviewedAt": "2026-12-28",
+      "reviewWindowStart": "2026-12-28",
+      "reviewWindowEnd": "2027-01-03",
+      "reason": "No scheduled nonstop service identified in the reviewed winter timetable."
+    },
+    {
+      "originCode": "GZT",
+      "destinationCode": "LHR",
+      "classification": "NO_DIRECT_SERVICE_IN_REVIEW_WINDOW",
+      "reviewedAt": "2026-12-28",
+      "reviewWindowStart": "2026-12-28",
+      "reviewWindowEnd": "2027-01-03",
+      "reason": "No scheduled nonstop service identified in the reviewed winter timetable."
+    },
+    {
+      "originCode": "KYA",
+      "destinationCode": "LHR",
+      "classification": "NO_DIRECT_SERVICE_IN_REVIEW_WINDOW",
+      "reviewedAt": "2026-12-28",
+      "reviewWindowStart": "2026-12-28",
+      "reviewWindowEnd": "2027-01-03",
+      "reason": "No scheduled nonstop service identified in the reviewed winter timetable."
+    },
+    {
+      "originCode": "KYA",
+      "destinationCode": "TZX",
+      "classification": "NO_DIRECT_SERVICE_IN_REVIEW_WINDOW",
+      "reviewedAt": "2026-12-28",
+      "reviewWindowStart": "2026-12-28",
+      "reviewWindowEnd": "2027-01-03",
+      "reason": "No scheduled nonstop service identified in the reviewed winter timetable."
+    },
+    {
+      "originCode": "LHR",
+      "destinationCode": "SAW",
+      "classification": "NO_DIRECT_SERVICE_IN_REVIEW_WINDOW",
+      "reviewedAt": "2026-12-28",
+      "reviewWindowStart": "2026-12-28",
+      "reviewWindowEnd": "2027-01-03",
+      "reason": "No scheduled nonstop service identified in the reviewed winter timetable."
+    },
+    {
+      "originCode": "LHR",
+      "destinationCode": "TZX",
+      "classification": "NO_DIRECT_SERVICE_IN_REVIEW_WINDOW",
+      "reviewedAt": "2026-12-28",
+      "reviewWindowStart": "2026-12-28",
+      "reviewWindowEnd": "2027-01-03",
+      "reason": "No scheduled nonstop service identified in the reviewed winter timetable."
+    },
+    {
+      "originCode": "ADB",
+      "destinationCode": "KYA",
+      "classification": "SEASONAL_OUTSIDE_REVIEW_WINDOW",
+      "reviewedAt": "2026-12-28",
+      "reviewWindowStart": "2026-12-28",
+      "reviewWindowEnd": "2027-01-03",
+      "reason": "Seasonal service is not scheduled in the reviewed winter timetable; recheck before reactivation."
+    },
+    {
+      "originCode": "ASR",
+      "destinationCode": "ESB",
+      "classification": "SEASONAL_OUTSIDE_REVIEW_WINDOW",
+      "reviewedAt": "2026-12-28",
+      "reviewWindowStart": "2026-12-28",
+      "reviewWindowEnd": "2027-01-03",
+      "reason": "Seasonal service is not scheduled in the reviewed winter timetable; recheck before reactivation."
+    },
+    {
+      "originCode": "ASR",
+      "destinationCode": "GZT",
+      "classification": "SEASONAL_OUTSIDE_REVIEW_WINDOW",
+      "reviewedAt": "2026-12-28",
+      "reviewWindowStart": "2026-12-28",
+      "reviewWindowEnd": "2027-01-03",
+      "reason": "Seasonal service is not scheduled in the reviewed winter timetable; recheck before reactivation."
+    },
+    {
+      "originCode": "ASR",
+      "destinationCode": "KYA",
+      "classification": "SEASONAL_OUTSIDE_REVIEW_WINDOW",
+      "reviewedAt": "2026-12-28",
+      "reviewWindowStart": "2026-12-28",
+      "reviewWindowEnd": "2027-01-03",
+      "reason": "Seasonal service is not scheduled in the reviewed winter timetable; recheck before reactivation."
+    },
+    {
+      "originCode": "BJV",
+      "destinationCode": "LHR",
+      "classification": "SEASONAL_OUTSIDE_REVIEW_WINDOW",
+      "reviewedAt": "2026-12-28",
+      "reviewWindowStart": "2026-12-28",
+      "reviewWindowEnd": "2027-01-03",
+      "reason": "Seasonal service is not scheduled in the reviewed winter timetable; recheck before reactivation."
+    },
+    {
+      "originCode": "DLM",
+      "destinationCode": "LHR",
+      "classification": "SEASONAL_OUTSIDE_REVIEW_WINDOW",
+      "reviewedAt": "2026-12-28",
+      "reviewWindowStart": "2026-12-28",
+      "reviewWindowEnd": "2027-01-03",
+      "reason": "Seasonal service is not scheduled in the reviewed winter timetable; recheck before reactivation."
+    },
+    {
+      "reviewedAt": "2026-12-28",
+      "originCode": "ADA",
+      "destinationCode": "ADB",
+      "classification": "AIRPORT_CLOSED_TO_SCHEDULED_PASSENGER_TRAFFIC",
+      "reason": "ADA passenger flight operations were transferred to COV after scheduled passenger traffic ceased on 2024-08-01.",
+      "source": "https://www.flypgs.com/en/airports/adana-airport"
+    },
+    {
+      "reviewedAt": "2026-12-28",
+      "originCode": "ADA",
+      "destinationCode": "ASR",
+      "classification": "AIRPORT_CLOSED_TO_SCHEDULED_PASSENGER_TRAFFIC",
+      "reason": "ADA passenger flight operations were transferred to COV after scheduled passenger traffic ceased on 2024-08-01.",
+      "source": "https://www.flypgs.com/en/airports/adana-airport"
+    },
+    {
+      "reviewedAt": "2026-12-28",
+      "originCode": "ADA",
+      "destinationCode": "AYT",
+      "classification": "AIRPORT_CLOSED_TO_SCHEDULED_PASSENGER_TRAFFIC",
+      "reason": "ADA passenger flight operations were transferred to COV after scheduled passenger traffic ceased on 2024-08-01.",
+      "source": "https://www.flypgs.com/en/airports/adana-airport"
+    },
+    {
+      "reviewedAt": "2026-12-28",
+      "originCode": "ADA",
+      "destinationCode": "BJV",
+      "classification": "AIRPORT_CLOSED_TO_SCHEDULED_PASSENGER_TRAFFIC",
+      "reason": "ADA passenger flight operations were transferred to COV after scheduled passenger traffic ceased on 2024-08-01.",
+      "source": "https://www.flypgs.com/en/airports/adana-airport"
+    },
+    {
+      "reviewedAt": "2026-12-28",
+      "originCode": "ADA",
+      "destinationCode": "DLM",
+      "classification": "AIRPORT_CLOSED_TO_SCHEDULED_PASSENGER_TRAFFIC",
+      "reason": "ADA passenger flight operations were transferred to COV after scheduled passenger traffic ceased on 2024-08-01.",
+      "source": "https://www.flypgs.com/en/airports/adana-airport"
+    },
+    {
+      "reviewedAt": "2026-12-28",
+      "originCode": "ADA",
+      "destinationCode": "ESB",
+      "classification": "AIRPORT_CLOSED_TO_SCHEDULED_PASSENGER_TRAFFIC",
+      "reason": "ADA passenger flight operations were transferred to COV after scheduled passenger traffic ceased on 2024-08-01.",
+      "source": "https://www.flypgs.com/en/airports/adana-airport"
+    },
+    {
+      "reviewedAt": "2026-12-28",
+      "originCode": "ADA",
+      "destinationCode": "GZT",
+      "classification": "AIRPORT_CLOSED_TO_SCHEDULED_PASSENGER_TRAFFIC",
+      "reason": "ADA passenger flight operations were transferred to COV after scheduled passenger traffic ceased on 2024-08-01.",
+      "source": "https://www.flypgs.com/en/airports/adana-airport"
+    },
+    {
+      "reviewedAt": "2026-12-28",
+      "originCode": "ADA",
+      "destinationCode": "IST",
+      "classification": "AIRPORT_CLOSED_TO_SCHEDULED_PASSENGER_TRAFFIC",
+      "reason": "ADA passenger flight operations were transferred to COV after scheduled passenger traffic ceased on 2024-08-01.",
+      "source": "https://www.flypgs.com/en/airports/adana-airport"
+    },
+    {
+      "reviewedAt": "2026-12-28",
+      "originCode": "ADA",
+      "destinationCode": "KYA",
+      "classification": "AIRPORT_CLOSED_TO_SCHEDULED_PASSENGER_TRAFFIC",
+      "reason": "ADA passenger flight operations were transferred to COV after scheduled passenger traffic ceased on 2024-08-01.",
+      "source": "https://www.flypgs.com/en/airports/adana-airport"
+    },
+    {
+      "reviewedAt": "2026-12-28",
+      "originCode": "ADA",
+      "destinationCode": "LHR",
+      "classification": "AIRPORT_CLOSED_TO_SCHEDULED_PASSENGER_TRAFFIC",
+      "reason": "ADA passenger flight operations were transferred to COV after scheduled passenger traffic ceased on 2024-08-01.",
+      "source": "https://www.flypgs.com/en/airports/adana-airport"
+    },
+    {
+      "reviewedAt": "2026-12-28",
+      "originCode": "ADA",
+      "destinationCode": "SAW",
+      "classification": "AIRPORT_CLOSED_TO_SCHEDULED_PASSENGER_TRAFFIC",
+      "reason": "ADA passenger flight operations were transferred to COV after scheduled passenger traffic ceased on 2024-08-01.",
+      "source": "https://www.flypgs.com/en/airports/adana-airport"
+    },
+    {
+      "reviewedAt": "2026-12-28",
+      "originCode": "ADA",
+      "destinationCode": "TZX",
+      "classification": "AIRPORT_CLOSED_TO_SCHEDULED_PASSENGER_TRAFFIC",
+      "reason": "ADA passenger flight operations were transferred to COV after scheduled passenger traffic ceased on 2024-08-01.",
+      "source": "https://www.flypgs.com/en/airports/adana-airport"
+    },
+    {
+      "reviewedAt": "2026-12-28",
+      "originCode": "IST",
+      "destinationCode": "SAW",
+      "classification": "SAME_CITY_AIRPORTS",
+      "reason": "Both airports belong to the same Istanbul city record; this is not an inter-city route."
+    },
+    {
+      "reviewedAt": "2026-12-28",
+      "originCode": "BJV",
+      "destinationCode": "DLM",
+      "classification": "NO_DIRECT_SERVICE_IN_REVIEW_WINDOW",
+      "reviewWindowStart": "2026-12-28",
+      "reviewWindowEnd": "2027-01-03",
+      "reason": "No scheduled nonstop service identified in the reviewed winter timetable.",
+      "source": "https://www.directflights.com/BJV-DLM"
     }
   ]
 }
