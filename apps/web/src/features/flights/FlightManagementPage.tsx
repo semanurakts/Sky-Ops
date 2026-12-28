@@ -163,6 +163,7 @@ interface FlightFormState {
   gate: string;
   pilotId: string;
   crewIds: string[];
+  status: FlightStatus;
 }
 
 interface ApiError {
@@ -210,11 +211,97 @@ function createEmptyForm(): FlightFormState {
     originAirportId: "",
     destinationAirportId: "",
     departureDate: getLocalDate(),
-    departureTime: "12:00",
+    departureTime: "",
     gate: "",
     pilotId: "",
     crewIds: [],
+    status: "SCHEDULED",
   };
+}
+
+function formatGateInput(value: string): string {
+  const upper = value.toUpperCase();
+  const letter = upper.match(/[A-Z]/)?.[0] ?? "";
+
+  if (!letter) return "";
+
+  const digits = upper.replace(/[^0-9]/g, "").slice(0, 2);
+
+  // 00 geçerli değil; kullanıcı ikinci rakamı düzeltebilsin.
+  if (digits === "00") {
+    return `${letter}-0`;
+  }
+
+  return digits ? `${letter}-${digits}` : letter;
+}
+
+function normalizeGateNumber(value: string): string {
+  const match = /^([A-Z])-(\d{1,2})$/.exec(value.trim().toUpperCase());
+
+  if (!match) return "";
+
+  const number = Number(match[2]);
+
+  if (number < 1 || number > 99) return "";
+
+  return `${match[1]}-${String(number).padStart(2, "0")}`;
+}
+
+function formatFlightNumber(value: string): string {
+  const trimmed = value.trim();
+
+  if (!trimmed) {
+    return "";
+  }
+
+  if (!/^\d{1,4}$/.test(trimmed)) {
+    return "";
+  }
+
+  return String(Math.max(1, Number(trimmed))).padStart(4, "0");
+}
+
+function stepFlightNumber(
+  value: string,
+  direction: 1 | -1,
+): string {
+  const current = /^\d{1,4}$/.test(value)
+    ? Number(value)
+    : 0;
+
+  const next = Math.min(
+    9999,
+    Math.max(1, current + direction),
+  );
+
+  return String(next).padStart(4, "0");
+}
+
+function formatTimeInput(value: string): string {
+  let digits = value.replace(/\D/g, "").slice(0, 4);
+
+  if (!digits) return "";
+
+  // 3-9 ile başlayan tek haneli saatleri 03-09 şeklinde tamamla.
+  if (digits.length === 1 && Number(digits) > 2) {
+    digits = `0${digits}`;
+  }
+
+  // Saat 23'ü geçemez.
+  if (digits.length >= 2 && Number(digits.slice(0, 2)) > 23) {
+    digits = digits.slice(0, 1);
+  }
+
+  // Dakikanın ilk hanesi 0-5 olmalı.
+  if (digits.length >= 3 && Number(digits[2]) > 5) {
+    digits = digits.slice(0, 2);
+  }
+
+  if (digits.length <= 1) return digits;
+
+  return digits.length === 2
+    ? `${digits}:`
+    : `${digits.slice(0, 2)}:${digits.slice(2)}`;
 }
 
 async function flightApi<T>(
@@ -585,31 +672,223 @@ useEffect(() => {
   const [timePickerOpen, setTimePickerOpen] = useState(false);
   const [selectedTimeHour, setSelectedTimeHour] = useState<string | null>(null);
   const dateInputRef = useRef<HTMLInputElement>(null);
+  const datePickerRef = useRef<ReturnType<typeof flatpickr> | null>(null);
 
-  // Recreate the legacy Flatpickr calendar when the form opens or language changes.
+  // Initialize the flight date picker.
 useEffect(() => {
   if (!formOpen || !dateInputRef.current) return;
 
-  const maxPlanDate = new Date();
+  const input = dateInputRef.current;
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const maxPlanDate = new Date(today);
   maxPlanDate.setDate(maxPlanDate.getDate() + 60);
 
-  const picker = flatpickr(dateInputRef.current, {
+  // Accept only valid DDMMYYYY digit sequences.
+  const getValidDateDigits = (value: string): string => {
+    const source = value.replace(/\D/g, "").slice(0, 8);
+    let accepted = "";
+
+    for (const digit of source) {
+      const candidate = accepted + digit;
+
+      if (candidate.length === 1 && Number(candidate) > 3) break;
+
+      if (candidate.length === 2) {
+        const day = Number(candidate);
+        if (day < 1 || day > 31) break;
+      }
+
+      if (candidate.length === 3 && Number(candidate[2]) > 1) {
+        break;
+      }
+
+      if (candidate.length === 4) {
+        const month = Number(candidate.slice(2, 4));
+        if (month < 1 || month > 12) break;
+      }
+
+      accepted = candidate;
+    }
+
+    return accepted;
+  };
+
+  const formatDateDigits = (digits: string): string => {
+    if (digits.length <= 2) return digits;
+
+    if (digits.length <= 4) {
+      return `${digits.slice(0, 2)}.${digits.slice(2)}`;
+    }
+
+    return `${digits.slice(0, 2)}.${digits.slice(2, 4)}.${digits.slice(4)}`;
+  };
+
+  const picker = flatpickr(input, {
     locale: language === "tr" ? Turkish : "default",
-    altInput: true,
-    altFormat: language === "tr" ? "d.m.Y" : "Y-m-d",
-    dateFormat: "Y-m-d",
-    minDate: "today",
+    altInput: false,
+    allowInput: true,
+    clickOpens: false,
+    dateFormat: language === "tr" ? "d.m.Y" : "Y-m-d",
+    minDate: today,
     maxDate: maxPlanDate,
     disableMobile: true,
-    onChange: (_dates, dateString) => {
+
+    onReady: (_dates, _dateString, instance) => {
+      instance.calendarContainer.classList.add("flight-date-calendar");
+    },
+
+    onChange: (selectedDates) => {
+      const selectedDate = selectedDates[0];
+      if (!selectedDate) return;
+
+      input.setCustomValidity("");
+
+      const year = selectedDate.getFullYear();
+      const month = String(selectedDate.getMonth() + 1).padStart(2, "0");
+      const day = String(selectedDate.getDate()).padStart(2, "0");
+
       setForm((current) => ({
         ...current,
-        departureDate: dateString,
+        departureDate: `${year}-${month}-${day}`,
       }));
     },
   });
 
-  return () => picker.destroy();
+  datePickerRef.current = picker;
+
+  // Automatically insert dots while typing in Turkish.
+  const handleDateInput = () => {
+    input.setCustomValidity("");
+
+    if (language !== "tr") {
+      setForm((current) => ({ ...current, departureDate: "" }));
+      return;
+    }
+
+    const rawValue = input.value;
+    const cursorPosition = input.selectionStart ?? rawValue.length;
+
+    const digitsBeforeCursor = getValidDateDigits(
+      rawValue.slice(0, cursorPosition),
+    ).length;
+
+    const digits = getValidDateDigits(rawValue);
+    const formatted = formatDateDigits(digits);
+
+    input.value = formatted;
+
+    const separatorCount =
+      (digitsBeforeCursor > 2 ? 1 : 0) +
+      (digitsBeforeCursor > 4 ? 1 : 0);
+
+    const nextCursor = Math.min(
+      formatted.length,
+      digitsBeforeCursor + separatorCount,
+    );
+
+    input.setSelectionRange(nextCursor, nextCursor);
+
+    // Do not submit an old date while the user is editing.
+    setForm((current) => ({
+      ...current,
+      departureDate: "",
+    }));
+  };
+
+  // Validate the complete date when the user leaves the field.
+  const handleDateBlur = (event: FocusEvent) => {
+    const rawValue = input.value.trim();
+
+    if (!rawValue) {
+      input.setCustomValidity("");
+      setForm((current) => ({ ...current, departureDate: "" }));
+      return;
+    }
+
+    let day: number;
+    let month: number;
+    let year: number;
+
+    if (language === "tr") {
+      const digits = getValidDateDigits(rawValue);
+
+      if (digits.length !== 8) {
+        event.stopImmediatePropagation();
+        input.setCustomValidity(
+          "Tarihi GG.AA.YYYY biçiminde eksiksiz girin.",
+        );
+        setForm((current) => ({ ...current, departureDate: "" }));
+        input.reportValidity();
+        return;
+      }
+
+      day = Number(digits.slice(0, 2));
+      month = Number(digits.slice(2, 4));
+      year = Number(digits.slice(4, 8));
+    } else {
+      const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(rawValue);
+
+      if (!match) {
+        event.stopImmediatePropagation();
+        input.setCustomValidity("Enter the date in YYYY-MM-DD format.");
+        setForm((current) => ({ ...current, departureDate: "" }));
+        input.reportValidity();
+        return;
+      }
+
+      year = Number(match[1]);
+      month = Number(match[2]);
+      day = Number(match[3]);
+    }
+
+    const selectedDate = new Date(year, month - 1, day);
+
+    const isRealDate =
+      selectedDate.getFullYear() === year &&
+      selectedDate.getMonth() === month - 1 &&
+      selectedDate.getDate() === day;
+
+    const isWithinRange =
+      selectedDate >= today && selectedDate <= maxPlanDate;
+
+    if (!isRealDate || !isWithinRange) {
+      event.stopImmediatePropagation();
+
+      input.setCustomValidity(
+        language === "tr"
+          ? "Geçerli bir tarih girin. Bugünden itibaren en fazla 60 gün seçebilirsiniz."
+          : "Enter a valid date within the next 60 days.",
+      );
+
+      setForm((current) => ({ ...current, departureDate: "" }));
+      input.reportValidity();
+      return;
+    }
+
+    event.stopImmediatePropagation();
+    input.setCustomValidity("");
+
+    // Convert the typed date into Flatpickr's selected date.
+    picker.setDate(selectedDate, true);
+  };
+
+  input.addEventListener("input", handleDateInput);
+  input.addEventListener("blur", handleDateBlur, true);
+
+  if (form.departureDate) {
+    picker.setDate(form.departureDate.slice(0, 10), false, "Y-m-d");
+  }
+
+  return () => {
+    input.removeEventListener("input", handleDateInput);
+    input.removeEventListener("blur", handleDateBlur, true);
+
+    picker.destroy();
+    datePickerRef.current = null;
+  };
 }, [formOpen, language]);
 
   const [formSaving, setFormSaving] = useState(false);
@@ -892,7 +1171,9 @@ useEffect(() => {
 
       setForm({
         airlineId: flight.airlineId,
-        flightNumber: flight.flightNo.split("-").slice(1).join("-"),
+        flightNumber: formatFlightNumber(
+  flight.flightNo.split("-").slice(1).join("-"),
+),
         originAirportId: flight.originAirportId,
         destinationAirportId: flight.destinationAirportId,
         departureDate: flight.departureDate,
@@ -900,6 +1181,7 @@ useEffect(() => {
         gate: flight.gate ?? "",
         pilotId: flight.pilotId ?? "",
         crewIds: flight.crew.map((person) => person.id),
+        status: flight.status,
       });
 
       setFormOpen(true);
@@ -917,10 +1199,14 @@ useEffect(() => {
   ) {
     event.preventDefault();
     setFormError("");
+    const normalizedFlightNumber = formatFlightNumber(
+  form.flightNumber,
+);
+const normalizedGate = normalizeGateNumber(form.gate);
 
     if (
       !form.airlineId ||
-      !form.flightNumber.trim() ||
+      !normalizedFlightNumber ||
       !form.originAirportId ||
       !form.destinationAirportId ||
       !form.departureDate ||
@@ -931,6 +1217,15 @@ useEffect(() => {
       setFormError(copy.required);
       return;
     }
+
+    if (!normalizedGate) {
+  setFormError(
+    tr
+      ? "Kapı numarası A-01 biçiminde olmalı ve 01–99 arasında olmalıdır."
+      : "Gate number must use the format A-01 with a number from 01 to 99.",
+  );
+  return;
+}
 
     if (form.crewIds.length < 2 || form.crewIds.length > 8) {
       setFormError(copy.crewValidation);
@@ -946,7 +1241,11 @@ useEffect(() => {
 
       await flightApi(path, {
         method: editingId ? "PUT" : "POST",
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+  ...form,
+  flightNumber: normalizedFlightNumber,
+  gate: normalizedGate,
+}),
       });
 
       setFormOpen(false);
@@ -1385,11 +1684,17 @@ const isDepartureToday =
           >
             <header className="flight-modal-header">
               <div>
-                <h2 id="flight-form-title">
-                  {editingId
-                    ? copy.editTitle
-                    : copy.createTitle}
-                </h2>
+<h2 id="flight-form-title" className="flight-modal-title">
+  <i
+    className={
+      editingId
+        ? "fa-solid fa-edit text-success"
+        : "fa-solid fa-paper-plane text-primary"
+    }
+    aria-hidden="true"
+  />
+  {editingId ? copy.editTitle : copy.createTitle}
+</h2>
 
                 <p>
                   {tr
@@ -1411,9 +1716,9 @@ const isDepartureToday =
                         <form onSubmit={handleFormSubmit}>
               {/* Flight definition */}
               <div className="flight-modal-section">
-                <label className="flight-field-title">
-                  {tr ? "Uçuş Tanımlama" : "Flight Definition"}
-                </label>
+<div className="flight-definition-title">
+  {tr ? "Uçuş Tanımlama" : "Flight Definition"}
+</div>
 
                 <div className="flight-form-row">
                   <label className="flight-airline-field">
@@ -1435,39 +1740,110 @@ const isDepartureToday =
                     />
                   </label>
 
-                  <label className="flight-number-field">
-                    {tr ? "Sefer No" : "Flight No"}
+<label className="flight-number-field">
+  {tr ? "Sefer No" : "Flight No"}
 
-                    <input
-                      type="number"
-                      min="1"
-                      max="9999"
-                      required
-                      value={form.flightNumber}
-                      onChange={(event) =>
-                        updateForm("flightNumber", event.target.value)
-                      }
-                      placeholder="1001"
-                    />
-                  </label>
+  <div className="flight-number-control">
+    <input
+      type="text"
+      inputMode="numeric"
+      autoComplete="off"
+      maxLength={4}
+      pattern="[0-9]{1,4}"
+      required
+      value={form.flightNumber}
+      onChange={(event) => {
+        const value = event.target.value;
+
+        if (/^\d{0,4}$/.test(value)) {
+          updateForm("flightNumber", value);
+        }
+      }}
+      onBlur={() => {
+        updateForm(
+          "flightNumber",
+          formatFlightNumber(form.flightNumber),
+        );
+      }}
+      placeholder="0001"
+    />
+
+    <div className="flight-number-stepper">
+      <button
+        type="button"
+        aria-label={tr ? "Sefer numarasını artır" : "Increase flight number"}
+        title={tr ? "Artır" : "Increase"}
+        disabled={form.flightNumber === "9999"}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() =>
+          updateForm(
+            "flightNumber",
+            stepFlightNumber(form.flightNumber, 1),
+          )
+        }
+      >
+        <i className="fa-solid fa-chevron-up" aria-hidden="true" />
+      </button>
+
+      <button
+        type="button"
+        aria-label={tr ? "Sefer numarasını azalt" : "Decrease flight number"}
+        title={tr ? "Azalt" : "Decrease"}
+        disabled={
+          /^\d{1,4}$/.test(form.flightNumber) &&
+          Number(form.flightNumber) <= 1
+        }
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() =>
+          updateForm(
+            "flightNumber",
+            stepFlightNumber(form.flightNumber, -1),
+          )
+        }
+      >
+        <i className="fa-solid fa-chevron-down" aria-hidden="true" />
+      </button>
+    </div>
+  </div>
+</label>
                 </div>
               </div>
 
-              {/* Flight date */}
-              <div className="flight-modal-section">
-                <label>
-                  {tr ? "Uçuş Tarihi" : "Flight Date"}
+{/* Flight date */}
+<div className="flight-modal-section">
+  <label className="flight-date-field">
+    {tr ? "Uçuş Tarihi" : "Flight Date"}
 
-                  <input
-                    ref={dateInputRef}
-                    type="text"
-                    className="flight-date-input"
-                    required
-                    defaultValue={form.departureDate}
-                    placeholder={tr ? "Tarih Seçiniz" : "Select date"}
-                  />
-                </label>
-              </div>
+    <div className="flight-date-control">
+      <input
+        ref={dateInputRef}
+        id="flight-departure-date"
+        type="text"
+        className="flight-date-input"
+        required
+        autoComplete="off"
+        inputMode="numeric"
+        placeholder={tr ? "GG.AA.YYYY" : "YYYY-MM-DD"}
+      />
+
+      <button
+        type="button"
+        className="flight-date-calendar-trigger"
+        aria-label={tr ? "Takvimi aç" : "Open calendar"}
+        title={tr ? "Takvimi aç" : "Open calendar"}
+onClick={() => {
+  const picker = datePickerRef.current;
+
+  if (picker) {
+    (Array.isArray(picker) ? picker[0] : picker)?.open();
+  }
+}}
+      >
+        <i className="fa-solid fa-calendar-days" aria-hidden="true" />
+      </button>
+    </div>
+  </label>
+</div>
 
               {/* Route planning */}
               <div className="flight-modal-section">
@@ -1563,29 +1939,94 @@ const isDepartureToday =
                   {tr ? "Uçuş Saati" : "Flight Time"}
 
                                     <div className="flight-time-picker">
-                    <button
-                      type="button"
-                      className="flight-time-trigger"
-                      aria-haspopup="true"
-                      aria-expanded={timePickerOpen}
-                      onClick={() => {
-                        if (timePickerOpen) {
-                          setTimePickerOpen(false);
-                        } else {
-                          setSelectedTimeHour(
-                            form.departureTime
-                              ? form.departureTime.slice(0, 2)
-                              : null,
-                          );
-                          setTimePickerOpen(true);
-                        }
-                      }}
-                    >
-                      <span>
-                        {form.departureTime || "--:--"}
-                      </span>
-                      <i className="fa-regular fa-clock" aria-hidden="true" />
-                    </button>
+<div className="flight-time-control">
+  <input
+    type="text"
+    className="flight-time-input"
+    value={form.departureTime}
+    required
+    maxLength={5}
+    inputMode="numeric"
+    autoComplete="off"
+    placeholder="12:00"
+    pattern="([01][0-9]|2[0-3]):[0-5][0-9]"
+    onChange={(event) => {
+      event.currentTarget.setCustomValidity("");
+      updateForm(
+        "departureTime",
+        formatTimeInput(event.target.value),
+      );
+      setTimePickerOpen(false);
+    }}
+    onBlur={(event) => {
+      const input = event.currentTarget;
+      const value = input.value;
+
+      if (!value) {
+        input.setCustomValidity("");
+        return;
+      }
+
+      const match =
+        /^([01][0-9]|2[0-3]):([0-5][0-9])$/.exec(value);
+
+      if (!match) {
+        input.setCustomValidity(
+          tr
+            ? "Saati SS:DD biçiminde girin. Örnek: 14:30."
+            : "Enter the time in HH:MM format. Example: 14:30.",
+        );
+        updateForm("departureTime", "");
+        input.reportValidity();
+        return;
+      }
+
+      const hour = Number(match[1]);
+      const minute = Number(match[2]);
+
+      const isPastTime =
+        form.departureDate === clock.today &&
+        (hour < clock.hours ||
+          (hour === clock.hours && minute <= clock.minutes));
+
+      if (isPastTime) {
+        input.setCustomValidity(
+          tr
+            ? "Geçmiş bir uçuş saati seçemezsiniz."
+            : "You cannot select a past departure time.",
+        );
+        updateForm("departureTime", "");
+        input.reportValidity();
+        return;
+      }
+
+      input.setCustomValidity("");
+    }}
+  />
+
+  <button
+    type="button"
+    className="flight-time-trigger"
+    aria-label={tr ? "Saat seç" : "Select time"}
+    title={tr ? "Saat seç" : "Select time"}
+    aria-haspopup="true"
+    aria-expanded={timePickerOpen}
+    onClick={() => {
+      if (timePickerOpen) {
+        setTimePickerOpen(false);
+      } else {
+        setSelectedTimeHour(
+          form.departureTime
+            ? form.departureTime.slice(0, 2)
+            : null,
+        );
+        setTimePickerOpen(true);
+      }
+    }}
+  >
+    <i className="fa-regular fa-clock" aria-hidden="true" />
+  </button>
+</div>
 
                     {timePickerOpen && (
                       <div className="flight-time-picker-menu">
@@ -1673,20 +2114,29 @@ const isDepartureToday =
                   </div>
                 </label>
 
-                <label>
-                  {tr ? "Kapı No" : "Gate No"}
+<label>
+  {tr ? "Kapı No" : "Gate No"}
 
-                  <input
-                    type="text"
-                    required
-                    maxLength={20}
-                    value={form.gate}
-                    onChange={(event) =>
-                      updateForm("gate", event.target.value.toUpperCase())
-                    }
-                    placeholder="A-01"
-                  />
-                </label>
+  <input
+    type="text"
+    required
+    maxLength={4}
+    autoComplete="off"
+    spellCheck={false}
+    value={form.gate}
+    onChange={(event) =>
+      updateForm("gate", formatGateInput(event.target.value))
+    }
+    onBlur={() => {
+      const normalized = normalizeGateNumber(form.gate);
+
+      if (normalized) {
+        updateForm("gate", normalized);
+      }
+    }}
+    placeholder="A-01"
+  />
+</label>
               </div>
 
               {/* Pilot */}

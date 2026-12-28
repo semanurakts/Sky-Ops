@@ -66,6 +66,7 @@ interface FlightInput {
   gate: string;
   pilotId: string;
   crewIds: string[];
+  status: "SCHEDULED" | "DELAYED";
 }
 
 function getSingleRouteParam(
@@ -231,22 +232,37 @@ function parseFlightInput(value: unknown): FlightInput {
   }
 
   const airlineId = readString(value, "airlineId");
-  const flightNumber = readString(value, "flightNumber");
+  const flightNumberInput = readString(value, "flightNumber");
   const originAirportId = readString(value, "originAirportId");
   const destinationAirportId = readString(value, "destinationAirportId");
   const departureDateValue = readString(value, "departureDate");
   const departureTime = readString(value, "departureTime");
-  const gate = readString(value, "gate").toUpperCase();
+  const gateInput = readString(value, "gate").trim().toUpperCase();
   const pilotId = readString(value, "pilotId");
   const crewIdsValue = value.crewIds;
+  const requestedStatus =
+  value.status === undefined
+    ? "SCHEDULED"
+    : readString(value, "status");
+
+if (
+  requestedStatus !== "SCHEDULED" &&
+  requestedStatus !== "DELAYED"
+) {
+  throw new FlightApiError(
+    400,
+    "INVALID_INITIAL_STATUS",
+    "A new flight can start only as SCHEDULED or DELAYED.",
+  );
+}
 
   if (
     !airlineId ||
     !originAirportId ||
     !destinationAirportId ||
     !pilotId ||
-    !gate ||
-    !flightNumber ||
+    !gateInput ||
+    !flightNumberInput ||
     !departureDateValue ||
     !departureTime
   ) {
@@ -257,23 +273,43 @@ function parseFlightInput(value: unknown): FlightInput {
     );
   }
 
-  if (
-    airlineId.length > 20 ||
-    originAirportId.length > 20 ||
-    destinationAirportId.length > 20 ||
-    pilotId.length > 20 ||
-    gate.length > 20
-  ) {
-    throw new FlightApiError(400, "INVALID_FIELDS", "One or more fields are too long.");
-  }
+if (
+  airlineId.length > 20 ||
+  originAirportId.length > 20 ||
+  destinationAirportId.length > 20 ||
+  pilotId.length > 20
+) {
+  throw new FlightApiError(
+    400,
+    "INVALID_FIELDS",
+    "One or more fields are too long.",
+  );
+}
 
-  if (!/^\d{1,4}$/.test(flightNumber)) {
-    throw new FlightApiError(
-      400,
-      "INVALID_FLIGHT_NUMBER",
-      "Flight number must contain between 1 and 4 digits.",
-    );
-  }
+  const gateMatch = /^([A-Z])-?(\d{1,2})$/.exec(gateInput);
+const gateNumber = gateMatch ? Number(gateMatch[2]) : 0;
+
+if (!gateMatch || gateNumber < 1 || gateNumber > 99) {
+  throw new FlightApiError(
+    400,
+    "INVALID_GATE_NUMBER",
+    "Gate must contain one letter and a number between 01 and 99, for example A-01.",
+  );
+}
+
+const gate = `${gateMatch[1]}-${String(gateNumber).padStart(2, "0")}`;
+
+if (!/^\d{1,4}$/.test(flightNumberInput)) {
+  throw new FlightApiError(
+    400,
+    "INVALID_FLIGHT_NUMBER",
+    "Flight number must contain between 1 and 4 digits.",
+  );
+}
+
+const flightNumber = String(
+  Math.max(1, Number(flightNumberInput)),
+).padStart(4, "0");
 
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(departureTime)) {
     throw new FlightApiError(
@@ -337,17 +373,18 @@ function parseFlightInput(value: unknown): FlightInput {
     );
   }
 
-  return {
-    airlineId,
-    flightNumber,
-    originAirportId,
-    destinationAirportId,
-    departureDate,
-    departureTime,
-    gate,
-    pilotId,
-    crewIds,
-  };
+return {
+  airlineId,
+  flightNumber,
+  originAirportId,
+  destinationAirportId,
+  departureDate,
+  departureTime,
+  gate,
+  pilotId,
+  crewIds,
+  status: requestedStatus,
+};
 }
 
 function serializeFlight(flight: {
@@ -725,7 +762,7 @@ if (currentFlight) {
           data: {
             id: randomBytes(10).toString("hex"),
             ...data,
-            status: "SCHEDULED",
+            status: input.status,
           },
         });
       }
