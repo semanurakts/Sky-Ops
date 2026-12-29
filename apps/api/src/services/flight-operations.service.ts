@@ -1,7 +1,11 @@
 import { prisma } from "../lib/prisma.js";
+import { applyFlightArrivalOperations } from "./flight-arrival.service.js";
 
 const TERMINAL_STATUSES = ["ARRIVED", "CANCELLED"];
 const DECAY_PER_HOUR = 5;
+const ARRIVAL_BUFFER_MINUTES = 60;
+const BOARDING_LEAD_MINUTES = 45;
+const FLIGHT_TIME_ZONE = "Europe/Istanbul";
 
 interface FlightOperationsScope {
   personnelIds?: string[];
@@ -13,19 +17,71 @@ export interface FlightOperationsClock {
   currentMinutes: number;
 }
 
+function getFatigueStatus(fatigue: number): string {
+  return fatigue >= 80 ? "Yorgun" : "Müsait";
+}
+
 function getLocalClock(date: Date): FlightOperationsClock {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: FLIGHT_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+
+  const getPart = (type: string) =>
+    parts.find((part) => part.type === type)?.value ?? "";
 
   return {
-    today: `${year}-${month}-${day}`,
-    currentMinutes: date.getHours() * 60 + date.getMinutes(),
+    today: `${getPart("year")}-${getPart("month")}-${getPart("day")}`,
+    currentMinutes:
+      Number(getPart("hour")) * 60 + Number(getPart("minute")),
   };
 }
 
-function getFatigueStatus(fatigue: number): string {
-  return fatigue >= 80 ? "Yorgun" : "Müsait";
+function getIstanbulTimestamp(dateOnly: string, time: string): number {
+  const [year, month, day] = dateOnly.split("-").map(Number);
+  const [hour, minute] = time.split(":").map(Number);
+
+  const localTimestamp = Date.UTC(
+    year,
+    month - 1,
+    day,
+    hour,
+    minute,
+  );
+
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: FLIGHT_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date(localTimestamp));
+
+  const getPart = (type: string) =>
+    Number(parts.find((part) => part.type === type)?.value);
+
+  const localTimestampAsUtc = Date.UTC(
+    getPart("year"),
+    getPart("month") - 1,
+    getPart("day"),
+    getPart("hour"),
+    getPart("minute"),
+  );
+
+  return localTimestamp - (localTimestampAsUtc - localTimestamp);
+}
+
+function getDepartureTimestamp(date: Date, time: string): number {
+  const dateOnly = date.toISOString().slice(0, 10);
+
+  return getIstanbulTimestamp(dateOnly, time);
 }
 
 function getFatigueRisk(fatigue: number): string {
@@ -34,14 +90,10 @@ function getFatigueRisk(fatigue: number): string {
   return "Düşük";
 }
 
-function getDepartureTimestamp(date: Date, time: string): number {
-  const dateOnly = date.toISOString().slice(0, 10);
-
-  return new Date(`${dateOnly}T${time}:00.000Z`).getTime();
-}
-
 export interface FlightOperationsResult {
   decayedPersonnel: number;
+  automaticallyBoardedFlights: number;
+  automaticallyDepartedFlights: number;
   automaticallyArrivedFlights: number;
 }
 
@@ -132,34 +184,174 @@ where: {
     throw new Error("A valid operation clock is required.");
   }
 
-  const operationMinute =
-    today.getTime() + clock.currentMinutes * 60 * 1000;
+const currentHour = Math.floor(clock.currentMinutes / 60);
+const currentMinute = clock.currentMinutes % 60;
 
-  // 2. Find flights whose scheduled departure was over 60 minutes ago.
-  const candidates = await prisma.flight.findMany({
-where: {
-      ...(scope.flightIds
-        ? { id: { in: scope.flightIds } }
-        : {}),
-      departureDate: { lte: today },
-      status: { notIn: TERMINAL_STATUSES },
+const operationTime = `${String(currentHour).padStart(2, "0")}:${String(
+  currentMinute,
+).padStart(2, "0")}`;
+
+const operationMinute = getIstanbulTimestamp(
+  clock.today,
+  operationTime,
+);
+
+// 2. Automatically transition scheduled flights to BOARDING and DEPARTED.
+const statusCandidates = await prisma.flight.findMany({
+  where: {
+    ...(scope.flightIds
+      ? { id: { in: scope.flightIds } }
+      : {}),
+    status: {
+      in: ["SCHEDULED", "DELAYED", "BOARDING"],
     },
-    select: {
-      id: true,
-      departureDate: true,
-      departureTime: true,
+  },
+  select: {
+    id: true,
+  },
+});
+
+let automaticallyBoardedFlights = 0;
+let automaticallyDepartedFlights = 0;
+
+for (const candidate of statusCandidates) {
+  const transitions = await prisma.$transaction(
+    async (tx) => {
+      // Prevent concurrent processing of the same flight.
+      await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT "id"
+        FROM "Flight"
+        WHERE "id" = ${candidate.id}
+        FOR UPDATE
+      `;
+
+      const flight = await tx.flight.findUnique({
+        where: { id: candidate.id },
+        select: {
+          status: true,
+          departureDate: true,
+          departureTime: true,
+        },
+      });
+
+      if (!flight) {
+        return {
+          boarded: false,
+          departed: false,
+        };
+      }
+
+      const departureTimestamp = getDepartureTimestamp(
+        flight.departureDate,
+        flight.departureTime,
+      );
+
+      // SCHEDULED / DELAYED -> BOARDING (45 minutes before departure).
+      if (
+        flight.status === "SCHEDULED" ||
+        flight.status === "DELAYED"
+      ) {
+        if (
+          operationMinute <
+          departureTimestamp - BOARDING_LEAD_MINUTES * 60_000
+        ) {
+          return {
+            boarded: false,
+            departed: false,
+          };
+        }
+
+        await tx.flight.update({
+          where: { id: candidate.id },
+          data: {
+            status: "BOARDING",
+          },
+        });
+
+        // If the scheduler was late, continue to DEPARTED in this run.
+        if (operationMinute >= departureTimestamp) {
+          await tx.flight.update({
+            where: { id: candidate.id },
+            data: {
+              status: "DEPARTED",
+              actualDepartureAt: new Date(operationMinute),
+            },
+          });
+
+          return {
+            boarded: true,
+            departed: true,
+          };
+        }
+
+        return {
+          boarded: true,
+          departed: false,
+        };
+      }
+
+      // BOARDING -> DEPARTED (at scheduled departure time).
+      if (
+        flight.status === "BOARDING" &&
+        operationMinute >= departureTimestamp
+      ) {
+        await tx.flight.update({
+          where: { id: candidate.id },
+          data: {
+            status: "DEPARTED",
+            actualDepartureAt: new Date(operationMinute),
+          },
+        });
+
+        return {
+          boarded: false,
+          departed: true,
+        };
+      }
+
+      return {
+        boarded: false,
+        departed: false,
+      };
     },
-  });
+    {
+      isolationLevel: "Serializable",
+    },
+  );
+
+  if (transitions.boarded) {
+    automaticallyBoardedFlights++;
+  }
+
+  if (transitions.departed) {
+    automaticallyDepartedFlights++;
+  }
+}
+
+// 2. Only flights with a recorded actual departure can arrive automatically.
+const candidates = await prisma.flight.findMany({
+  where: {
+    ...(scope.flightIds
+      ? { id: { in: scope.flightIds } }
+      : {}),
+    status: "DEPARTED",
+    actualDepartureAt: { not: null },
+  },
+  select: {
+    id: true,
+    actualDepartureAt: true,
+  },
+});
 
   let automaticallyArrivedFlights = 0;
 
   for (const candidate of candidates) {
-    const candidateDeparture = getDepartureTimestamp(
-      candidate.departureDate,
-      candidate.departureTime,
-    );
-
-    if (candidateDeparture > operationMinute) continue;
+if (
+  !candidate.actualDepartureAt ||
+  candidate.actualDepartureAt.getTime() > operationMinute
+) {
+  continue;
+}
 
     // 3. Recheck and update each flight inside its own transaction.
     const arrived = await prisma.$transaction(
@@ -175,12 +367,13 @@ await tx.$queryRaw<Array<{ id: string }>>`
   where: { id: candidate.id },
 });
 
-        if (
-          !flight ||
-          TERMINAL_STATUSES.includes(flight.status)
-        ) {
-          return false;
-        }
+if (
+  !flight ||
+  flight.status !== "DEPARTED" ||
+  !flight.actualDepartureAt
+) {
+  return false;
+}
 // Load related records sequentially to avoid concurrent
 // queries on the same interactive transaction connection.
 const destinationAirport = flight.destinationAirportId
@@ -213,10 +406,7 @@ const aircraftAssignment = await tx.flightAircraft.findUnique({
   },
 });
 
-        const departureTimestamp = getDepartureTimestamp(
-          flight.departureDate,
-          flight.departureTime,
-        );
+const departureTimestamp = flight.actualDepartureAt.getTime();
 
 if (
   !flight.originAirportId ||
@@ -240,57 +430,55 @@ if (!routeDuration || routeDuration.durationMinutes <= 0) {
 }
 
 const scheduledArrivalTimestamp =
-  departureTimestamp + routeDuration.durationMinutes * 60_000;
+  departureTimestamp +
+  (routeDuration.durationMinutes + ARRIVAL_BUFFER_MINUTES) * 60_000;
 
 if (scheduledArrivalTimestamp > operationMinute) {
   return false;
 }
 
-        const personnelIds = [
-          ...new Set(
-            [
-              flight.pilotId,
-...crewAssignments.map(
-  (assignment) => assignment.personnelId,
-),
-            ].filter(
-              (id): id is string =>
-                typeof id === "string" && id.length > 0,
-            ),
-          ),
-        ];
+const personnelIds = [
+  ...new Set(
+    [
+      flight.pilotId,
+      ...crewAssignments.map(
+        (assignment) => assignment.personnelId,
+      ),
+    ].filter(
+      (id): id is string =>
+        typeof id === "string" && id.length > 0,
+    ),
+  ),
+];
 
-const destinationCode =
-  destinationAirport?.code ??
-  flight.route.split(" > ")[1]?.trim();
-
-const destinationAirportId =
-  destinationAirport?.id ??
-  flight.destinationAirportId;
-
-        if (personnelIds.length > 0 && destinationCode) {
-          await tx.personnel.updateMany({
-            where: {
-              id: { in: personnelIds },
-            },
-            data: {
-              currentLocation: destinationCode,
-              ...(destinationAirportId
-                ? { currentAirportId: destinationAirportId }
-                : {}),
-            },
-          });
-        }
-if (aircraftAssignment && flight.destinationAirportId) {
-  await tx.aircraft.update({
-    where: {
-      id: aircraftAssignment.aircraftId,
-    },
-    data: {
-      currentAirportId: flight.destinationAirportId,
-    },
-  });
+if (personnelIds.length === 0 || !destinationAirport) {
+  return false;
 }
+
+const personnel = await tx.personnel.findMany({
+  where: {
+    id: { in: personnelIds },
+  },
+  select: {
+    id: true,
+    fatiguePoint: true,
+    dailyFlightHours: true,
+  },
+});
+
+if (personnel.length !== personnelIds.length) {
+  return false;
+}
+
+await applyFlightArrivalOperations(tx, {
+  destinationAirportId: flight.destinationAirportId,
+  destinationAirportCode: destinationAirport.code,
+  departureTime: flight.departureTime,
+  routeDurationMinutes: routeDuration.durationMinutes,
+  personnel,
+  aircraftId: aircraftAssignment?.aircraftId ?? null,
+  arrivalTime: new Date(operationMinute),
+});
 
         await tx.flight.update({
           where: { id: flight.id },
@@ -309,8 +497,10 @@ if (aircraftAssignment && flight.destinationAirportId) {
     }
   }
 
-  return {
-    decayedPersonnel,
-    automaticallyArrivedFlights,
-  };
+return {
+  decayedPersonnel,
+  automaticallyBoardedFlights,
+  automaticallyDepartedFlights,
+  automaticallyArrivedFlights,
+};
 }
