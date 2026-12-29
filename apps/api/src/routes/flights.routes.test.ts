@@ -758,6 +758,19 @@ await prisma.flightAircraft.create({
     };
 
     assert.equal(payload.flight.status, status);
+
+    if (status === "BOARDING" || status === "DEPARTED") {
+  const persistedFlight = await prisma.flight.findUniqueOrThrow({
+    where: { id: flightId },
+    select: { actualDepartureAt: true },
+  });
+
+  if (status === "BOARDING") {
+    assert.equal(persistedFlight.actualDepartureAt, null);
+  } else {
+    assert.ok(persistedFlight.actualDepartureAt instanceof Date);
+  }
+}
   }
 
   const updatedAircraft = await prisma.aircraft.findUniqueOrThrow({
@@ -1284,29 +1297,99 @@ const operationScope = {
   flightIds: [created.flight.id],
 };
 
-// At 60 minutes, the 90-minute route must not be marked as arrived.
-const earlyResult = await runFlightOperations(
-  new Date(`${departureDate}T13:00:00.000Z`),
+// 46 minutes before departure: the flight must remain scheduled.
+await runFlightOperations(
+  new Date(`${departureDate}T11:14:00.000Z`),
   operationScope,
   {
     today: departureDate,
-    currentMinutes: 13 * 60,
+    currentMinutes: 11 * 60 + 14,
+  },
+);
+
+let automatedFlight = await prisma.flight.findUniqueOrThrow({
+  where: { id: created.flight.id },
+});
+
+assert.equal(automatedFlight.status, "SCHEDULED");
+assert.equal(automatedFlight.actualDepartureAt, null);
+
+// Exactly 45 minutes before departure: boarding must begin.
+await runFlightOperations(
+  new Date(`${departureDate}T11:15:00.000Z`),
+  operationScope,
+  {
+    today: departureDate,
+    currentMinutes: 11 * 60 + 15,
+  },
+);
+
+automatedFlight = await prisma.flight.findUniqueOrThrow({
+  where: { id: created.flight.id },
+});
+
+assert.equal(automatedFlight.status, "BOARDING");
+assert.equal(automatedFlight.actualDepartureAt, null);
+
+// One minute before departure: the flight must still be boarding.
+await runFlightOperations(
+  new Date(`${departureDate}T11:59:00.000Z`),
+  operationScope,
+  {
+    today: departureDate,
+    currentMinutes: 11 * 60 + 59,
+  },
+);
+
+automatedFlight = await prisma.flight.findUniqueOrThrow({
+  where: { id: created.flight.id },
+});
+
+assert.equal(automatedFlight.status, "BOARDING");
+
+// At scheduled departure time: the flight must depart automatically.
+await runFlightOperations(
+  new Date(`${departureDate}T12:00:00.000Z`),
+  operationScope,
+  {
+    today: departureDate,
+    currentMinutes: 12 * 60,
+  },
+);
+
+automatedFlight = await prisma.flight.findUniqueOrThrow({
+  where: { id: created.flight.id },
+});
+
+assert.equal(automatedFlight.status, "DEPARTED");
+assert.ok(automatedFlight.actualDepartureAt instanceof Date);
+
+// Route duration + 60-minute buffer = 150 minutes.
+// At 149 minutes (14:29 Istanbul time), the flight must not arrive.
+const earlyResult = await runFlightOperations(
+  new Date(`${departureDate}T11:29:00.000Z`),
+  operationScope,
+  {
+    today: departureDate,
+    currentMinutes: 14 * 60 + 29,
   },
 );
 
 assert.equal(earlyResult.automaticallyArrivedFlights, 0);
 
-// At 91 minutes, the flight must be marked as arrived.
+// At 151 minutes (14:31 Istanbul time), the flight must arrive.
 const result = await runFlightOperations(
-  new Date(`${departureDate}T13:31:00.000Z`),
+  new Date(`${departureDate}T11:31:00.000Z`),
   operationScope,
   {
     today: departureDate,
-    currentMinutes: 13 * 60 + 31,
+    currentMinutes: 14 * 60 + 31,
   },
 );
 
-  assert.equal(result.automaticallyArrivedFlights, 1);
+assert.equal(result.automaticallyArrivedFlights, 1);
+
+assert.equal(result.automaticallyArrivedFlights, 1);
 
   const flight = await prisma.flight.findUniqueOrThrow({
     where: { id: created.flight.id },
@@ -1325,8 +1408,8 @@ const result = await runFlightOperations(
   for (const person of personnel) {
     assert.equal(person.currentAirportId, destinationAirportId);
     assert.equal(person.currentLocation, `D${airlineCode.slice(1)}`);
-    assert.equal(person.fatiguePoint, 0);
-    assert.equal(person.dailyFlightHours, 0);
+    assert.equal(person.fatiguePoint, 15);
+    assert.equal(person.dailyFlightHours, 1.5);
   }
 const updatedAircraft = await prisma.aircraft.findUniqueOrThrow({
   where: {

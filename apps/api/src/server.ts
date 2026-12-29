@@ -1,10 +1,13 @@
-
 import app from "./app.js";
 import {
   logSystemError,
   logSystemInfo,
   startSystemLogRetentionScheduler,
 } from "./services/system-logger.service.js";
+import {
+  startFlightOperationsScheduler,
+  stopFlightOperationsScheduler,
+} from "./services/flight-operations-scheduler.service.js";
 
 const PORT = Number(process.env.PORT ?? 4000);
 
@@ -25,8 +28,37 @@ const server = app.listen(PORT, () => {
       },
     },
   );
+
   startSystemLogRetentionScheduler();
+  startFlightOperationsScheduler();
 });
+
+let isShuttingDown = false;
+
+function shutdown(signal: "SIGINT" | "SIGTERM"): void {
+  if (isShuttingDown) {
+    return;
+  }
+
+  isShuttingDown = true;
+
+  console.log(`Received ${signal}. Shutting down SkyOps API...`);
+
+  stopFlightOperationsScheduler();
+
+  server.close((error) => {
+    if (error) {
+      console.error("Failed to close SkyOps API cleanly.");
+      process.exitCode = 1;
+      return;
+    }
+
+    console.log("SkyOps API stopped.");
+  });
+}
+
+process.once("SIGINT", () => shutdown("SIGINT"));
+process.once("SIGTERM", () => shutdown("SIGTERM"));
 
 server.on("error", (error) => {
   console.error("Failed to start SkyOps API.");

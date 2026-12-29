@@ -107,6 +107,7 @@ model Flight {
 
   departureDate DateTime @db.Date
   departureTime String   @db.VarChar(5)
+  actualDepartureAt DateTime? @db.Timestamptz(3)
 
   gate   String? @db.VarChar(20)
   status String  @default("SCHEDULED") @db.VarChar(30)
