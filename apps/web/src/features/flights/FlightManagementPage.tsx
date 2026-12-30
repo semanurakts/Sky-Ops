@@ -83,6 +83,22 @@ interface PersonnelOption {
   } | null;
 }
 
+type PersonnelAvailabilityStatus =
+  | "AVAILABLE"
+  | "BUSY"
+  | "LOCATION_MISMATCH"
+  | "LOCATION_UNKNOWN";
+
+interface PersonnelAvailabilityOption extends PersonnelOption {
+  availabilityStatus: PersonnelAvailabilityStatus;
+  fatigueWarning: boolean;
+}
+
+interface PersonnelAvailabilityResponse {
+  pilots: PersonnelAvailabilityOption[];
+  cabinCrew: PersonnelAvailabilityOption[];
+}
+
 interface RouteDurationOption {
   originAirportId: string;
   destinationAirportId: string;
@@ -389,24 +405,30 @@ function formatFlightDate(
   ).format(date);
 }
 
-function isAtOrigin(
-  person: PersonnelOption,
-  originAirportId: string,
-): boolean {
-  const airport = person.currentAirportId === originAirportId;
+function getPersonnelAvailabilityLabel(
+  status: PersonnelAvailabilityStatus,
+  isTurkish: boolean,
+): string {
+  const labels = {
+    AVAILABLE: isTurkish ? "Uygun" : "Available",
+    BUSY: isTurkish ? "Meşgul" : "Busy",
+    LOCATION_MISMATCH: isTurkish
+      ? "Konum uyuşmuyor"
+      : "Location mismatch",
+    LOCATION_UNKNOWN: isTurkish
+      ? "Konum bilinmiyor"
+      : "Location unknown",
+  };
 
-  const hasNoLocation =
-    !person.currentAirportId && !person.currentLocation;
-
-  return airport || hasNoLocation;
+  return labels[status];
 }
-
 
 type AutocompleteOption = {
   id: string;
   label: string;
   searchText?: string;
   detail?: string;
+  disabled?: boolean;
 };
 
 function AutocompleteField({
@@ -474,21 +496,56 @@ function AutocompleteField({
   const localeCode = locale === "tr" ? "tr-TR" : "en-US";
   const searchTerm = query.trim().toLocaleLowerCase(localeCode);
 
-  const filteredOptions = options.filter((option) => {
-    const searchableText =
-      `${option.label} ${option.searchText ?? ""}`.toLocaleLowerCase(
-        localeCode,
-      );
+const filteredOptions = options.filter((option) => {
+  const searchableText =
+    `${option.label} ${option.searchText ?? ""}`.toLocaleLowerCase(
+      localeCode,
+    );
 
-    return searchableText.includes(searchTerm);
+  return searchableText.includes(searchTerm);
+});
+
+const selectableOptionIndexes = filteredOptions.reduce<number[]>(
+  (indexes, option, index) => {
+    if (!option.disabled) {
+      indexes.push(index);
+    }
+    return indexes;
+  },
+  [],
+);
+
+const moveActiveIndex = (direction: 1 | -1) => {
+  setActiveIndex((current) => {
+    if (selectableOptionIndexes.length === 0) {
+      return -1;
+    }
+
+    const currentPosition = selectableOptionIndexes.indexOf(current);
+
+    const nextPosition =
+      currentPosition === -1
+        ? direction === 1
+          ? 0
+          : selectableOptionIndexes.length - 1
+        : (
+            currentPosition +
+            direction +
+            selectableOptionIndexes.length
+          ) % selectableOptionIndexes.length;
+
+    return selectableOptionIndexes[nextPosition];
   });
+};
 
-  const selectOption = (option: AutocompleteOption) => {
-    setQuery(option.label);
-    onChange(option.id);
-    setIsOpen(false);
-    setActiveIndex(-1);
-  };
+const selectOption = (option: AutocompleteOption) => {
+  if (option.disabled) return;
+
+  setQuery(option.label);
+  onChange(option.id);
+  setIsOpen(false);
+  setActiveIndex(-1);
+};
 
   return (
     <div className="flight-autocomplete" ref={wrapperRef}>
@@ -523,29 +580,15 @@ function AutocompleteField({
           }
         }}
         onKeyDown={(event) => {
-          if (event.key === "ArrowDown") {
-            event.preventDefault();
-            setIsOpen(true);
-
-            setActiveIndex((current) =>
-              filteredOptions.length === 0
-                ? -1
-                : current >= filteredOptions.length - 1
-                  ? 0
-                  : current + 1,
-            );
-          } else if (event.key === "ArrowUp") {
-            event.preventDefault();
-            setIsOpen(true);
-
-            setActiveIndex((current) =>
-              filteredOptions.length === 0
-                ? -1
-                : current <= 0
-                  ? filteredOptions.length - 1
-                  : current - 1,
-            );
-          } else if (event.key === "Enter" && isOpen) {
+if (event.key === "ArrowDown") {
+  event.preventDefault();
+  setIsOpen(true);
+  moveActiveIndex(1);
+} else if (event.key === "ArrowUp") {
+  event.preventDefault();
+  setIsOpen(true);
+  moveActiveIndex(-1);
+} else if (event.key === "Enter" && isOpen) {
             event.preventDefault();
 
             if (activeIndex >= 0 && filteredOptions[activeIndex]) {
@@ -573,13 +616,18 @@ function AutocompleteField({
                 type="button"
                 role="option"
                 aria-selected={activeIndex === index}
+                disabled={option.disabled}
                 className={
                   activeIndex === index
                     ? "flight-autocomplete-option is-active"
                     : "flight-autocomplete-option"
                 }
                 onMouseDown={(event) => event.preventDefault()}
-                onMouseEnter={() => setActiveIndex(index)}
+                onMouseEnter={() => {
+  if (!option.disabled) {
+    setActiveIndex(index);
+  }
+}}
                 onClick={() => selectOption(option)}
               >
                 <span>{option.label}</span>
@@ -855,6 +903,12 @@ const [editingFlightRecord, setEditingFlightRecord] =
   useState<FlightDetails | null>(null);
 
 const [form, setForm] = useState<FlightFormState>(createEmptyForm());
+const [personnelAvailability, setPersonnelAvailability] =
+  useState<PersonnelAvailabilityResponse | null>(null);
+const [personnelAvailabilityLoading, setPersonnelAvailabilityLoading] =
+  useState(false);
+const [personnelAvailabilityError, setPersonnelAvailabilityError] =
+  useState("");
   const [timePickerOpen, setTimePickerOpen] = useState(false);
   const [selectedTimeHour, setSelectedTimeHour] = useState<string | null>(null);
   const dateInputRef = useRef<HTMLInputElement>(null);
@@ -1230,6 +1284,82 @@ picker.setDate(selectedDate, false);
 
     return () => controller.abort();
   }, []);
+
+  // Check personnel availability whenever flight details change.
+useEffect(() => {
+  const controller = new AbortController();
+
+  const isValidDate = /^\d{4}-\d{2}-\d{2}$/.test(form.departureDate);
+  const isValidTime = /^\d{2}:\d{2}$/.test(form.departureTime);
+
+  if (
+    !formOpen ||
+    !form.originAirportId ||
+    !form.destinationAirportId ||
+    !isValidDate ||
+    !isValidTime
+  ) {
+    setPersonnelAvailability(null);
+    setPersonnelAvailabilityLoading(false);
+    setPersonnelAvailabilityError("");
+
+    return () => controller.abort();
+  }
+
+  setPersonnelAvailability(null);
+  setPersonnelAvailabilityLoading(true);
+  setPersonnelAvailabilityError("");
+
+  const timeout = window.setTimeout(() => {
+    async function loadPersonnelAvailability() {
+      try {
+        const data = await flightApi<PersonnelAvailabilityResponse>(
+          "/flights/personnel-availability",
+          {
+            method: "POST",
+            signal: controller.signal,
+            body: JSON.stringify({
+              originAirportId: form.originAirportId,
+              destinationAirportId: form.destinationAirportId,
+              departureDate: form.departureDate,
+              departureTime: form.departureTime,
+              ...(editingId ? { excludeFlightId: editingId } : {}),
+            }),
+          },
+        );
+
+        if (!controller.signal.aborted) {
+          setPersonnelAvailability(data);
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setPersonnelAvailability(null);
+          setPersonnelAvailabilityError(
+            error instanceof Error ? error.message : "Unknown error",
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setPersonnelAvailabilityLoading(false);
+        }
+      }
+    }
+
+    void loadPersonnelAvailability();
+  }, 250);
+
+  return () => {
+    window.clearTimeout(timeout);
+    controller.abort();
+  };
+}, [
+  formOpen,
+  form.originAirportId,
+  form.destinationAirportId,
+  form.departureDate,
+  form.departureTime,
+  editingId,
+]);
 
   // Load and filter flights.
   useEffect(() => {
@@ -1631,24 +1761,17 @@ if (action.fromForm && action.formData) {
     setActionBusy(false);
   }
 }
-  const availableDestinations =
-    options?.airports.filter((airport) =>
-      options.routeDurations.some(
-        (route) =>
-          route.originAirportId === form.originAirportId &&
-          route.destinationAirportId === airport.id,
-      ),
-    ) ?? [];
+const availableDestinations =
+  options?.airports.filter((airport) =>
+    options.routeDurations.some(
+      (route) =>
+        route.originAirportId === form.originAirportId &&
+        route.destinationAirportId === airport.id,
+    ),
+  ) ?? [];
 
-  const availableCrew =
-    options?.cabinCrew.filter((person) =>
-      isAtOrigin(person, form.originAirportId),
-    ) ?? [];
-
-  const availablePilots =
-    options?.pilots.filter((person) =>
-      isAtOrigin(person, form.originAirportId),
-    ) ?? [];
+const availableCrew = personnelAvailability?.cabinCrew ?? [];
+const availablePilots = personnelAvailability?.pilots ?? [];
 const todayDate = clock.today;
 const isDepartureToday =
   todayDate !== "" && form.departureDate === todayDate;
@@ -2021,25 +2144,26 @@ const isDepartureToday =
 </div>
 
                 <div className="flight-form-row">
-                  <label className="flight-airline-field">
-                    {tr ? "Havayolu" : "Airline"}
+<label className="flight-airline-field">
+  {tr ? "Havayolu" : "Airline"}
 
-                    <AutocompleteField
-                      value={form.airlineId}
-                      options={(options?.airlines ?? []).map((airline) => ({
-                        id: airline.id,
-                        label: `${airline.code} — ${airline.name}`,
-                        searchText: `${airline.code} ${airline.name}`,
-                      }))}
-                      placeholder={copy.selectAirline}
-                      ariaLabel={tr ? "Havayolu" : "Airline"}
-                      noResultsText={tr ? "Kayıt bulunamadı" : "No records found"}
-                      locale={tr ? "tr" : "en"}
-                      required
-                      onChange={(id) => updateForm("airlineId", id)}
-                    />
-                  </label>
-
+  <AutocompleteField
+    value={form.airlineId}
+    options={(options?.airlines ?? []).map((airline) => ({
+      id: airline.id,
+      label: `${airline.code} — ${airline.name}`,
+      searchText: `${airline.code} ${airline.name}`,
+      detail: airline.code,
+    }))}
+    placeholder={tr ? "Havayolu seçin" : "Select an airline"}
+    ariaLabel={tr ? "Havayolu" : "Airline"}
+    noResultsText={tr ? "Havayolu bulunamadı" : "No airlines found"}
+    locale={tr ? "tr" : "en"}
+    required
+    disabled={optionsLoading || !options}
+    onChange={(id) => updateForm("airlineId", id)}
+  />
+</label>
 <label className="flight-number-field">
   {tr ? "Sefer No" : "Flight No"}
 
@@ -2442,25 +2566,62 @@ onClick={() => {
               {/* Pilot */}
               <div className="flight-modal-section">
                 <label>
-                  {tr ? "Sorumlu Pilot" : "Responsible Pilot"}
+  {tr ? "Sorumlu Pilot" : "Responsible Pilot"}
 
-                  <AutocompleteField
-                    value={form.pilotId}
-                    options={availablePilots.map((pilot) => ({
-                      id: pilot.id,
-                      label: pilot.name,
-                      searchText: `${pilot.name} ${pilot.currentAirport?.code ?? ""}`,
-                      detail: pilot.currentAirport?.code ?? undefined,
-                    }))}
-                    placeholder={copy.selectPilot}
-                    ariaLabel={tr ? "Sorumlu Pilot" : "Responsible Pilot"}
-                    noResultsText={tr ? "Kayıt bulunamadı" : "No records found"}
-                    locale={tr ? "tr" : "en"}
-                    required
-                    disabled={!form.originAirportId}
-                    onChange={(id) => updateForm("pilotId", id)}
-                  />
-                </label>
+  <AutocompleteField
+    value={form.pilotId}
+    options={availablePilots.map((pilot) => ({
+      id: pilot.id,
+      label: pilot.name,
+      searchText: `${pilot.name} ${pilot.currentAirport?.code ?? ""} ${pilot.currentLocation ?? ""} ${pilot.availabilityStatus}`,
+      detail: [
+        pilot.currentAirport?.code ??
+          pilot.currentLocation ??
+          (tr ? "Konum bilinmiyor" : "Location unknown"),
+        getPersonnelAvailabilityLabel(pilot.availabilityStatus, tr),
+        `${pilot.fatiguePoint} FP`,
+        ...(pilot.fatigueWarning
+          ? [tr ? "Yorgunluk uyarısı" : "Fatigue warning"]
+          : []),
+      ].join(" · "),
+      disabled: pilot.availabilityStatus !== "AVAILABLE",
+    }))}
+    placeholder={copy.selectPilot}
+    ariaLabel={tr ? "Sorumlu Pilot" : "Responsible Pilot"}
+    noResultsText={tr ? "Kayıt bulunamadı" : "No records found"}
+    locale={tr ? "tr" : "en"}
+    required
+    disabled={
+      !form.originAirportId ||
+      !form.destinationAirportId ||
+      !form.departureDate ||
+      !form.departureTime ||
+      personnelAvailabilityLoading ||
+      !personnelAvailability
+    }
+    onChange={(id) => updateForm("pilotId", id)}
+  />
+</label>
+{personnelAvailabilityLoading && (
+  <small className="flight-form-hint">
+    {tr
+      ? "Personel uygunluğu kontrol ediliyor..."
+      : "Checking personnel availability..."}
+  </small>
+)}
+
+{personnelAvailabilityError && (
+  <small className="flight-form-hint">
+    {personnelAvailabilityError}
+  </small>
+)}
+
+{personnelAvailability &&
+  personnelAvailability.pilots.length === 0 && (
+    <small className="flight-form-hint">
+      {tr ? "Pilot kaydı bulunamadı." : "No pilot records found."}
+    </small>
+  )}
               </div>
 
               {/* Cabin crew */}
@@ -2473,62 +2634,96 @@ onClick={() => {
                     role="group"
                     aria-label={tr ? "Kabin ekibi" : "Cabin crew"}
                   >
-                    {!form.originAirportId ? (
-                      <div className="flight-crew-empty">
-                        {tr
-                          ? "Önce kalkış havalimanını seçin."
-                          : "Select an origin airport first."}
-                      </div>
-                    ) : availableCrew.length === 0 ? (
-                      <div className="flight-crew-empty">
-                        {tr
-                          ? "Bu havalimanında uygun kabin personeli bulunamadı."
-                          : "No available cabin crew at this airport."}
-                      </div>
-                    ) : (
-                      availableCrew.map((person) => {
-                        const personId = String(person.id);
-                        const isSelected = form.crewIds.includes(personId);
-                        const limitReached =
-                          !isSelected && form.crewIds.length >= 8;
+{!form.originAirportId ? (
+  <div className="flight-crew-empty">
+    {tr
+      ? "Önce kalkış havalimanını seçin."
+      : "Select an origin airport first."}
+  </div>
+) : !form.destinationAirportId ||
+  !form.departureDate ||
+  !form.departureTime ? (
+  <div className="flight-crew-empty">
+    {tr
+      ? "Personel uygunluğu için uçuş bilgilerini tamamlayın."
+      : "Complete flight details to check personnel availability."}
+  </div>
+) : personnelAvailabilityLoading ? (
+  <div className="flight-crew-empty">
+    {tr ? "Personel uygunluğu kontrol ediliyor..." : "Checking personnel availability..."}
+  </div>
+) : personnelAvailabilityError ? (
+  <div className="flight-crew-empty">
+    {personnelAvailabilityError}
+  </div>
+) : !personnelAvailability ? (
+  <div className="flight-crew-empty">
+    {tr ? "Personel uygunluk bilgisi alınamadı." : "Personnel availability could not be loaded."}
+  </div>
+) : availableCrew.length === 0 ? (
+  <div className="flight-crew-empty">
+    {tr
+      ? "Kabin personeli kaydı bulunamadı."
+      : "No cabin crew records found."}
+  </div>
+) : (
+  availableCrew.map((person) => {
+    const personId = String(person.id);
+    const isSelected = form.crewIds.includes(personId);
+    const isAvailable = person.availabilityStatus === "AVAILABLE";
+    const limitReached = !isSelected && form.crewIds.length >= 8;
 
-                        return (
-                          <button
-                            key={person.id}
-                            type="button"
-                            className={
-                              isSelected ? "crew-item active" : "crew-item"
-                            }
-                            aria-pressed={isSelected}
-                            disabled={limitReached}
-                            onClick={() => {
-                              const nextCrewIds = isSelected
-                                ? form.crewIds.filter((id) => id !== personId)
-                                : [...form.crewIds, personId];
+    const locationLabel =
+      person.currentAirport?.code ??
+      person.currentLocation ??
+      (tr ? "Konum bilinmiyor" : "Location unknown");
 
-                              if (nextCrewIds.length <= 8) {
-                                updateForm("crewIds", nextCrewIds);
-                              }
-                            }}
-                          >
-                            <span className="crew-item-content">
-                              <span className="crew-item-name">
-                                {person.name}
-                              </span>
-                              <span className="crew-item-meta">
-                                {person.currentAirport?.code
-                                  ? `${person.currentAirport.code} · `
-                                  : ""}
-                                {person.fatiguePoint} FP
-                              </span>
-                            </span>
-                            <span className="crew-item-indicator" aria-hidden="true">
-                              {isSelected ? "✓" : "+"}
-                            </span>
-                          </button>
-                        );
-                      })
-                    )}
+    return (
+      <button
+        key={person.id}
+        type="button"
+        className={isSelected ? "crew-item active" : "crew-item"}
+        aria-pressed={isSelected}
+        disabled={!isSelected && (limitReached || !isAvailable)}
+        onClick={() => {
+          const nextCrewIds = isSelected
+            ? form.crewIds.filter((id) => id !== personId)
+            : [...form.crewIds, personId];
+
+          if (nextCrewIds.length <= 8) {
+            updateForm("crewIds", nextCrewIds);
+          }
+        }}
+      >
+        <span className="crew-item-content">
+          <span className="crew-item-name">{person.name}</span>
+
+          <span className="crew-item-meta">
+            {locationLabel} · {person.fatiguePoint} FP
+          </span>
+
+          <span
+            className={`crew-item-status ${
+              isAvailable ? "is-available" : "is-unavailable"
+            }`}
+          >
+            {getPersonnelAvailabilityLabel(person.availabilityStatus, tr)}
+          </span>
+
+          {person.fatigueWarning && (
+            <span className="crew-item-fatigue-warning">
+              {tr ? "Yorgunluk uyarısı" : "Fatigue warning"}
+            </span>
+          )}
+        </span>
+
+        <span className="crew-item-indicator" aria-hidden="true">
+          {isSelected ? "✓" : "+"}
+        </span>
+      </button>
+    );
+  })
+)}
                   </div>
 
                   <div className="flight-crew-count">
@@ -2545,7 +2740,8 @@ onClick={() => {
                     <strong>{form.crewIds.length}</strong>
                   </small>
 
-                  {form.originAirportId && availableCrew.length === 0 && (
+                  {personnelAvailability &&
+  availableCrew.length === 0 && (
                     <small className="flight-form-hint">
                       {copy.noCrew}
                     </small>
