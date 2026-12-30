@@ -10,6 +10,7 @@ import type { Prisma } from "../generated/prisma/client.js";
 import { prisma } from "../lib/prisma.js";
 import { requireTrustedOrigin } from "../middleware/origin.middleware.js";
 import { applyFlightArrivalOperations } from "../services/flight-arrival.service.js";
+import { getPersonnelAvailability } from "../services/personnel-availability.service.js";
 
 const router = Router();
 
@@ -27,7 +28,6 @@ const VALID_STATUSES = [
 const MAX_PAGE_SIZE = 50;
 const CREW_MIN = 2;
 const CREW_MAX = 8;
-const TURNAROUND_MINUTES = 60;
 const GATE_BUFFER_MINUTES = 45;
 
 const CABIN_CLASSES = ["ECONOMY", "BUSINESS", "FIRST"] as const;
@@ -504,14 +504,6 @@ async function saveFlight(
         where: { id: input.destinationAirportId },
       });
 
-      const personnel = await tx.personnel.findMany({
-        where: {
-          id: {
-            in: [input.pilotId, ...input.crewIds],
-          },
-        },
-      });
-
       if (!airline || !origin || !destination) {
         throw new FlightApiError(
           422,
@@ -529,37 +521,6 @@ async function saveFlight(
           "INVALID_ROUTE",
           "Origin and destination airports must be in different cities.",
         );
-      }
-
-      const pilot = personnel.find((person) => person.id === input.pilotId);
-      const crew = input.crewIds.map((id) =>
-        personnel.find((person) => person.id === id),
-      );
-
-      if (!pilot || pilot.role !== "Pilot" || crew.some(
-        (person) => !person || person.role !== "Kabin Memuru",
-      )) {
-        throw new FlightApiError(
-          422,
-          "INVALID_PERSONNEL_ROLE",
-          "The selected pilot and cabin crew must have the correct personnel roles.",
-        );
-      }
-
-      for (const person of [pilot, ...crew]) {
-        if (
-          person &&
-          (
-            (person.currentAirportId && person.currentAirportId !== origin.id) ||
-            (person.currentLocation && person.currentLocation !== origin.code)
-          )
-        ) {
-          throw new FlightApiError(
-            409,
-            "PERSONNEL_LOCATION_CONFLICT",
-            `${person.name} is not currently assigned to the origin airport.`,
-          );
-        }
       }
 
       const routeDuration = await tx.routeDuration.findUnique({
@@ -640,73 +601,65 @@ async function saveFlight(
         }
       }
 
-      const assignedIds = [input.pilotId, ...input.crewIds];
+            const assignedPersonnel = await getPersonnelAvailability(tx, {
+  originAirportId: origin.id,
+  originAirportCode: origin.code,
+  departureDate: input.departureDate,
+  departureTime: input.departureTime,
+  routeDurationMinutes: routeDuration.durationMinutes,
+  excludeFlightId: flightId,
+  personnelIds: [input.pilotId, ...input.crewIds],
+});
 
-      const personnelFlights = await tx.flight.findMany({
-        where: {
-          departureDate: input.departureDate,
-          status: { notIn: TERMINAL_STATUSES },
-          ...excludedId,
-          OR: [
-            { pilotId: { in: assignedIds } },
-            {
-              crewAssignments: {
-                some: {
-                  personnelId: { in: assignedIds },
-                },
-              },
-            },
-          ],
-        },
-        select: {
-          departureTime: true,
-          originAirportId: true,
-          destinationAirportId: true,
-        },
-      });
+const pilot = assignedPersonnel.find(
+  (person) => person.id === input.pilotId,
+);
 
-      const durations = await tx.routeDuration.findMany({
-        select: {
-          originAirportId: true,
-          destinationAirportId: true,
-          durationMinutes: true,
-        },
-      });
+const crew = input.crewIds.map((id) =>
+  assignedPersonnel.find((person) => person.id === id),
+);
 
-      const durationMap = new Map(
-        durations.map((item) => [
-          `${item.originAirportId}|${item.destinationAirportId}`,
-          item.durationMinutes,
-        ]),
-      );
+if (
+  !pilot ||
+  pilot.role !== "Pilot" ||
+  crew.some(
+    (person) => !person || person.role !== "Kabin Memuru",
+  )
+) {
+  throw new FlightApiError(
+    422,
+    "INVALID_PERSONNEL_ROLE",
+    "The selected pilot and cabin crew must have the correct personnel roles.",
+  );
+}
 
-      const candidateEnd =
-        candidateStart +
-        (routeDuration.durationMinutes + TURNAROUND_MINUTES) * 60000;
+for (const person of [pilot, ...crew]) {
+  if (!person) continue;
 
-      for (const existing of personnelFlights) {
-        const existingStart = departureTimestamp(
-          input.departureDate,
-          existing.departureTime,
-        );
+  if (person.availabilityStatus === "LOCATION_UNKNOWN") {
+    throw new FlightApiError(
+      409,
+      "PERSONNEL_LOCATION_UNKNOWN",
+      `${person.name} has no known current airport location.`,
+    );
+  }
 
-        const existingDuration =
-          durationMap.get(
-            `${existing.originAirportId}|${existing.destinationAirportId}`,
-          ) ?? 120;
+  if (person.availabilityStatus === "LOCATION_MISMATCH") {
+    throw new FlightApiError(
+      409,
+      "PERSONNEL_LOCATION_CONFLICT",
+      `${person.name} is not currently assigned to the origin airport.`,
+    );
+  }
 
-        const existingEnd =
-          existingStart +
-          (existingDuration + TURNAROUND_MINUTES) * 60000;
-
-        if (candidateStart < existingEnd && existingStart < candidateEnd) {
-          throw new FlightApiError(
-            409,
-            "PERSONNEL_SCHEDULE_CONFLICT",
-            "One or more selected personnel members are assigned to another flight during this period.",
-          );
-        }
-      }
+  if (person.availabilityStatus === "BUSY") {
+    throw new FlightApiError(
+      409,
+      "PERSONNEL_SCHEDULE_CONFLICT",
+      `${person.name} is already assigned to another flight during this period.`,
+    );
+  }
+}
 
       // Revalidate the aircraft schedule before changing an assigned flight.
       if (currentFlight) {
@@ -1065,6 +1018,171 @@ router.get("/options", async (_req, res, next) => {
     handleError(error, res, next);
   }
 });
+
+// POST /flights/personnel-availability
+router.post(
+  "/personnel-availability",
+  requireTrustedOrigin,
+  async (req, res, next) => {
+    try {
+      if (!isRecord(req.body)) {
+        throw new FlightApiError(
+          400,
+          "INVALID_BODY",
+          "A valid JSON object is required.",
+        );
+      }
+
+      const originAirportId = readString(
+        req.body,
+        "originAirportId",
+      );
+
+      const destinationAirportId = readString(
+        req.body,
+        "destinationAirportId",
+      );
+
+      const departureDateValue = readString(
+        req.body,
+        "departureDate",
+      );
+
+      const departureTime = readString(
+        req.body,
+        "departureTime",
+      );
+
+      const excludeFlightId = readString(
+        req.body,
+        "excludeFlightId",
+      );
+
+      if (
+        !originAirportId ||
+        !destinationAirportId ||
+        !departureDateValue ||
+        !departureTime
+      ) {
+        throw new FlightApiError(
+          400,
+          "MISSING_FIELDS",
+          "Origin, destination, departure date and time are required.",
+        );
+      }
+
+      if (
+        originAirportId.length > 20 ||
+        destinationAirportId.length > 20 ||
+        excludeFlightId.length > 20
+      ) {
+        throw new FlightApiError(
+          400,
+          "INVALID_FIELDS",
+          "One or more fields are too long.",
+        );
+      }
+
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(departureTime)) {
+        throw new FlightApiError(
+          400,
+          "INVALID_DEPARTURE_TIME",
+          "Departure time must use HH:MM format.",
+        );
+      }
+
+      const departureDate = parseDateOnly(departureDateValue);
+
+      if (!departureDate) {
+        throw new FlightApiError(
+          400,
+          "INVALID_DEPARTURE_DATE",
+          "Departure date must be a valid YYYY-MM-DD date.",
+        );
+      }
+
+      const [origin, destination] = await Promise.all([
+        prisma.airport.findUnique({
+          where: { id: originAirportId },
+          select: {
+            id: true,
+            code: true,
+            cityId: true,
+          },
+        }),
+        prisma.airport.findUnique({
+          where: { id: destinationAirportId },
+          select: {
+            id: true,
+            code: true,
+            cityId: true,
+          },
+        }),
+      ]);
+
+      if (!origin || !destination) {
+        throw new FlightApiError(
+          422,
+          "INVALID_REFERENCE",
+          "The selected airport does not exist.",
+        );
+      }
+
+      if (
+        origin.id === destination.id ||
+        origin.cityId === destination.cityId
+      ) {
+        throw new FlightApiError(
+          400,
+          "INVALID_ROUTE",
+          "Origin and destination airports must be in different cities.",
+        );
+      }
+
+      const routeDuration = await prisma.routeDuration.findUnique({
+        where: {
+          originAirportId_destinationAirportId: {
+            originAirportId: origin.id,
+            destinationAirportId: destination.id,
+          },
+        },
+        select: {
+          durationMinutes: true,
+        },
+      });
+
+      if (!routeDuration) {
+        throw new FlightApiError(
+          422,
+          "ROUTE_NOT_CONFIGURED",
+          "No route duration is configured for the selected airport pair.",
+        );
+      }
+
+      const personnel = await getPersonnelAvailability(prisma, {
+        originAirportId: origin.id,
+        originAirportCode: origin.code,
+        departureDate,
+        departureTime,
+        routeDurationMinutes: routeDuration.durationMinutes,
+        ...(excludeFlightId ? { excludeFlightId } : {}),
+      });
+
+      res.setHeader("Cache-Control", "no-store");
+
+      res.status(200).json({
+        pilots: personnel.filter(
+          (person) => person.role === "Pilot",
+        ),
+        cabinCrew: personnel.filter(
+          (person) => person.role === "Kabin Memuru",
+        ),
+      });
+    } catch (error) {
+      handleError(error, res, next);
+    }
+  },
+);
 
 // POST /flights/operations/run
 // Runs the legacy flight-page initialization operations.

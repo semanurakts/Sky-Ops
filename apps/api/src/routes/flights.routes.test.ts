@@ -20,6 +20,7 @@ type TestRole = "SYSTEM_ADMIN" | "STAFF" | "PASSENGER";
 const createdUserIds: string[] = [];
 const createdFlightIds: string[] = [];
 const createdFlightNumberTestIds: string[] = [];
+const createdOvernightFlightIds: string[] = [];
 const createdPersonnelIds: string[] = [];
 const createdAircraftIds: string[] = [];
 const createdRouteDurationIds: string[] = [];
@@ -292,6 +293,13 @@ after(async () => {
       id: { in: createdFlightNumberTestIds },
     },
   });
+  if (createdOvernightFlightIds.length > 0) {
+  await prisma.flight.deleteMany({
+    where: {
+      id: { in: createdOvernightFlightIds },
+    },
+  });
+}
 }
 
 if (createdAircraftIds.length > 0) {
@@ -572,6 +580,40 @@ test("Flight creation validates required fields", async () => {
   assert.equal(await readError(response), "MISSING_FIELDS");
 });
 
+test("Flight creation rejects past departure dates", async () => {
+  const response = await request("/flights", {
+    role: "STAFF",
+    method: "POST",
+    origin: trustedOrigin,
+    body: makeFlightInput({
+      flightNumber: "0822",
+      departureDate: dateInDays(-1),
+      departureTime: "12:00",
+      gate: "Y-83",
+    }),
+  });
+
+  assert.equal(response.status, 400);
+  assert.equal(await readError(response), "DEPARTURE_IN_PAST");
+});
+
+test("Flight creation rejects past departure times on the current date", async () => {
+  const response = await request("/flights", {
+    role: "STAFF",
+    method: "POST",
+    origin: trustedOrigin,
+    body: makeFlightInput({
+      flightNumber: "0823",
+      departureDate: dateInDays(0),
+      departureTime: "00:00",
+      gate: "Y-84",
+    }),
+  });
+
+  assert.equal(response.status, 400);
+  assert.equal(await readError(response), "DEPARTURE_IN_PAST");
+});
+
 test("STAFF can create a valid flight", async () => {
   const response = await request("/flights", {
     role: "STAFF",
@@ -596,6 +638,80 @@ test("STAFF can create a valid flight", async () => {
 
   assert.equal(payload.flight.flightNo, `${airlineCode}-0001`);
   assert.equal(payload.flight.status, "SCHEDULED");
+});
+
+test("Flight creation rejects pilots with unknown location", async () => {
+  const unknownPilotId =
+  `up-${randomUUID().replace(/-/g, "").slice(0, 10)}`;
+
+  await prisma.personnel.create({
+    data: {
+      id: unknownPilotId,
+      name: "Unknown Location Test Pilot",
+      role: "Pilot",
+      status: "AVAILABLE",
+      currentAirportId: null,
+      currentLocation: null,
+    },
+  });
+
+  createdPersonnelIds.push(unknownPilotId);
+
+  const response = await request("/flights", {
+    role: "SYSTEM_ADMIN",
+    method: "POST",
+    origin: trustedOrigin,
+    body: makeFlightInput({
+      flightNumber: "0711",
+      departureDate: dateInDays(15),
+      departureTime: "12:00",
+      gate: "C-11",
+      pilotId: unknownPilotId,
+    }),
+  });
+
+  assert.equal(response.status, 409);
+  assert.equal(
+    await readError(response),
+    "PERSONNEL_LOCATION_UNKNOWN",
+  );
+});
+
+test("Flight creation rejects cabin crew with unknown location", async () => {
+  const unknownCrewId =
+  `uc-${randomUUID().replace(/-/g, "").slice(0, 10)}`;
+
+  await prisma.personnel.create({
+    data: {
+      id: unknownCrewId,
+      name: "Unknown Location Test Crew",
+      role: "Kabin Memuru",
+      status: "AVAILABLE",
+      currentAirportId: null,
+      currentLocation: null,
+    },
+  });
+
+  createdPersonnelIds.push(unknownCrewId);
+
+  const response = await request("/flights", {
+    role: "SYSTEM_ADMIN",
+    method: "POST",
+    origin: trustedOrigin,
+    body: makeFlightInput({
+      flightNumber: "0712",
+      departureDate: dateInDays(16),
+      departureTime: "12:00",
+      gate: "C-12",
+      crewIds: [unknownCrewId, crewIds[0]],
+    }),
+  });
+
+  assert.equal(response.status, 409);
+  assert.equal(
+    await readError(response),
+    "PERSONNEL_LOCATION_UNKNOWN",
+  );
 });
 
 test("Flights between airports in the same city are rejected", async () => {
@@ -660,6 +776,292 @@ test("Personnel schedule conflicts are rejected", async () => {
 
   assert.equal(response.status, 409);
   assert.equal(await readError(response), "PERSONNEL_SCHEDULE_CONFLICT");
+});
+
+test("Personnel availability returns location, schedule and fatigue states", async () => {
+  const suffix = randomUUID().replace(/-/g, "").slice(0, 8);
+
+  const ids = {
+    availablePilot: `avp-${suffix}`,
+    mismatchPilot: `msp-${suffix}`,
+    unknownPilot: `ukp-${suffix}`,
+    availableCrew: `avc-${suffix}`,
+    mismatchCrew: `msc-${suffix}`,
+    unknownCrew: `ukc-${suffix}`,
+  };
+
+  const origin = await prisma.airport.findUniqueOrThrow({
+    where: { id: originAirportId },
+    select: { code: true },
+  });
+
+  await prisma.personnel.createMany({
+    data: [
+      {
+        id: ids.availablePilot,
+        name: "Availability Test Available Pilot",
+        role: "Pilot",
+        status: "AVAILABLE",
+        fatiguePoint: 80,
+        currentAirportId: originAirportId,
+        currentLocation: origin.code,
+      },
+      {
+        id: ids.mismatchPilot,
+        name: "Availability Test Mismatch Pilot",
+        role: "Pilot",
+        status: "AVAILABLE",
+        currentAirportId: destinationAirportId,
+      },
+      {
+        id: ids.unknownPilot,
+        name: "Availability Test Unknown Pilot",
+        role: "Pilot",
+        status: "AVAILABLE",
+        currentAirportId: null,
+        currentLocation: null,
+      },
+      {
+        id: ids.availableCrew,
+        name: "Availability Test Available Crew",
+        role: "Kabin Memuru",
+        status: "AVAILABLE",
+        currentAirportId: originAirportId,
+        currentLocation: origin.code,
+      },
+      {
+        id: ids.mismatchCrew,
+        name: "Availability Test Mismatch Crew",
+        role: "Kabin Memuru",
+        status: "AVAILABLE",
+        currentAirportId: destinationAirportId,
+      },
+      {
+        id: ids.unknownCrew,
+        name: "Availability Test Unknown Crew",
+        role: "Kabin Memuru",
+        status: "AVAILABLE",
+        currentAirportId: null,
+        currentLocation: null,
+      },
+    ],
+  });
+
+  createdPersonnelIds.push(...Object.values(ids));
+
+  const response = await request("/flights/personnel-availability", {
+    role: "STAFF",
+    method: "POST",
+    origin: trustedOrigin,
+    body: {
+      originAirportId,
+      destinationAirportId,
+      departureDate,
+      departureTime: "13:00",
+    },
+  });
+
+  assert.equal(response.status, 200);
+
+  const payload = await response.json() as {
+    pilots: Array<{
+      id: string;
+      availabilityStatus: string;
+      fatigueWarning: boolean;
+    }>;
+    cabinCrew: Array<{
+      id: string;
+      availabilityStatus: string;
+      fatigueWarning: boolean;
+    }>;
+  };
+
+  const pilot = (id: string) =>
+    payload.pilots.find((person) => person.id === id);
+
+  const crew = (id: string) =>
+    payload.cabinCrew.find((person) => person.id === id);
+
+  assert.equal(pilot(pilotId)?.availabilityStatus, "BUSY");
+  assert.equal(crew(crewIds[0])?.availabilityStatus, "BUSY");
+
+  assert.equal(
+    pilot(ids.availablePilot)?.availabilityStatus,
+    "AVAILABLE",
+  );
+  assert.equal(pilot(ids.availablePilot)?.fatigueWarning, true);
+
+  assert.equal(
+    pilot(ids.mismatchPilot)?.availabilityStatus,
+    "LOCATION_MISMATCH",
+  );
+  assert.equal(
+    pilot(ids.unknownPilot)?.availabilityStatus,
+    "LOCATION_UNKNOWN",
+  );
+
+  assert.equal(
+    crew(ids.availableCrew)?.availabilityStatus,
+    "AVAILABLE",
+  );
+  assert.equal(
+    crew(ids.mismatchCrew)?.availabilityStatus,
+    "LOCATION_MISMATCH",
+  );
+  assert.equal(
+    crew(ids.unknownCrew)?.availabilityStatus,
+    "LOCATION_UNKNOWN",
+  );
+});
+
+test("Personnel availability detects cross-midnight flight conflicts", async () => {
+  const suffix = randomUUID().replace(/-/g, "").slice(0, 8);
+
+  const overnightPilotId = `nightp-${suffix}`;
+  const overnightCrewIds = [
+    `nightc1-${suffix}`,
+    `nightc2-${suffix}`,
+  ];
+  const overnightFlightId = `night-${suffix}`;
+
+  const [origin, destination] = await Promise.all([
+    prisma.airport.findUniqueOrThrow({
+      where: { id: originAirportId },
+      select: { code: true },
+    }),
+    prisma.airport.findUniqueOrThrow({
+      where: { id: destinationAirportId },
+      select: { code: true },
+    }),
+  ]);
+
+  await prisma.personnel.createMany({
+    data: [
+      {
+        id: overnightPilotId,
+        name: "Cross Midnight Test Pilot",
+        role: "Pilot",
+        status: "AVAILABLE",
+        currentAirportId: originAirportId,
+        currentLocation: origin.code,
+      },
+      {
+        id: overnightCrewIds[0],
+        name: "Cross Midnight Test Crew One",
+        role: "Kabin Memuru",
+        status: "AVAILABLE",
+        currentAirportId: originAirportId,
+        currentLocation: origin.code,
+      },
+      {
+        id: overnightCrewIds[1],
+        name: "Cross Midnight Test Crew Two",
+        role: "Kabin Memuru",
+        status: "AVAILABLE",
+        currentAirportId: originAirportId,
+        currentLocation: origin.code,
+      },
+    ],
+  });
+
+  createdPersonnelIds.push(
+    overnightPilotId,
+    ...overnightCrewIds,
+  );
+
+  // Existing flight departs at 23:30.
+  await prisma.flight.create({
+    data: {
+      id: overnightFlightId,
+      flightNo: `NIGHT-${suffix}`,
+      route: `${origin.code} > ${destination.code}`,
+      departureDate: new Date(`${departureDate}T00:00:00.000Z`),
+      departureTime: "23:30",
+      gate: "Y-81",
+      status: "SCHEDULED",
+      airlineId,
+      originAirportId,
+      destinationAirportId,
+      pilotId: overnightPilotId,
+    },
+  });
+
+  createdOvernightFlightIds.push(overnightFlightId);
+
+  await prisma.flightCrewAssignment.createMany({
+    data: overnightCrewIds.map((personnelId) => ({
+      flightId: overnightFlightId,
+      personnelId,
+    })),
+  });
+
+  // The following flight departs the next day at 00:30.
+  const nextDate = dateInDays(6);
+
+  const availabilityResponse = await request(
+    "/flights/personnel-availability",
+    {
+      role: "STAFF",
+      method: "POST",
+      origin: trustedOrigin,
+      body: {
+        originAirportId,
+        destinationAirportId,
+        departureDate: nextDate,
+        departureTime: "00:30",
+      },
+    },
+  );
+
+  assert.equal(availabilityResponse.status, 200);
+
+  const payload = await availabilityResponse.json() as {
+    pilots: Array<{
+      id: string;
+      availabilityStatus: string;
+    }>;
+    cabinCrew: Array<{
+      id: string;
+      availabilityStatus: string;
+    }>;
+  };
+
+  assert.equal(
+    payload.pilots.find(
+      (person) => person.id === overnightPilotId,
+    )?.availabilityStatus,
+    "BUSY",
+  );
+
+  for (const crewId of overnightCrewIds) {
+    assert.equal(
+      payload.cabinCrew.find(
+        (person) => person.id === crewId,
+      )?.availabilityStatus,
+      "BUSY",
+    );
+  }
+
+  // The backend must also reject the conflicting assignment.
+  const createResponse = await request("/flights", {
+    role: "STAFF",
+    method: "POST",
+    origin: trustedOrigin,
+    body: makeFlightInput({
+      flightNumber: "0821",
+      departureDate: nextDate,
+      departureTime: "00:30",
+      gate: "Y-82",
+      pilotId: overnightPilotId,
+      crewIds: overnightCrewIds,
+    }),
+  });
+
+  assert.equal(createResponse.status, 409);
+  assert.equal(
+    await readError(createResponse),
+    "PERSONNEL_SCHEDULE_CONFLICT",
+  );
 });
 
 test("Flight details can be retrieved", async () => {
