@@ -1,3 +1,8 @@
+import {
+  getIstanbulClock,
+  getIstanbulDepartureTimestamp,
+  getIstanbulTimestamp,
+} from "../lib/time-zone.js";
 import { prisma } from "../lib/prisma.js";
 import { applyFlightArrivalOperations } from "./flight-arrival.service.js";
 
@@ -5,7 +10,6 @@ const TERMINAL_STATUSES = ["ARRIVED", "CANCELLED"];
 const DECAY_PER_HOUR = 5;
 const ARRIVAL_BUFFER_MINUTES = 60;
 const BOARDING_LEAD_MINUTES = 45;
-const FLIGHT_TIME_ZONE = "Europe/Istanbul";
 
 interface FlightOperationsScope {
   personnelIds?: string[];
@@ -19,69 +23,6 @@ export interface FlightOperationsClock {
 
 function getFatigueStatus(fatigue: number): string {
   return fatigue >= 80 ? "Yorgun" : "Müsait";
-}
-
-function getLocalClock(date: Date): FlightOperationsClock {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: FLIGHT_TIME_ZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(date);
-
-  const getPart = (type: string) =>
-    parts.find((part) => part.type === type)?.value ?? "";
-
-  return {
-    today: `${getPart("year")}-${getPart("month")}-${getPart("day")}`,
-    currentMinutes:
-      Number(getPart("hour")) * 60 + Number(getPart("minute")),
-  };
-}
-
-function getIstanbulTimestamp(dateOnly: string, time: string): number {
-  const [year, month, day] = dateOnly.split("-").map(Number);
-  const [hour, minute] = time.split(":").map(Number);
-
-  const localTimestamp = Date.UTC(
-    year,
-    month - 1,
-    day,
-    hour,
-    minute,
-  );
-
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: FLIGHT_TIME_ZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(new Date(localTimestamp));
-
-  const getPart = (type: string) =>
-    Number(parts.find((part) => part.type === type)?.value);
-
-  const localTimestampAsUtc = Date.UTC(
-    getPart("year"),
-    getPart("month") - 1,
-    getPart("day"),
-    getPart("hour"),
-    getPart("minute"),
-  );
-
-  return localTimestamp - (localTimestampAsUtc - localTimestamp);
-}
-
-function getDepartureTimestamp(date: Date, time: string): number {
-  const dateOnly = date.toISOString().slice(0, 10);
-
-  return getIstanbulTimestamp(dateOnly, time);
 }
 
 function getFatigueRisk(fatigue: number): string {
@@ -100,7 +41,7 @@ export interface FlightOperationsResult {
 export async function runFlightOperations(
   now: Date = new Date(),
   scope: FlightOperationsScope = {},
-  clock: FlightOperationsClock = getLocalClock(now),
+  clock: FlightOperationsClock = getIstanbulClock(now),
 ): Promise<FlightOperationsResult> {
   if (Number.isNaN(now.getTime())) {
     throw new Error("A valid operation date is required.");
@@ -241,10 +182,10 @@ for (const candidate of statusCandidates) {
         };
       }
 
-      const departureTimestamp = getDepartureTimestamp(
-        flight.departureDate,
-        flight.departureTime,
-      );
+const departureTimestamp = getIstanbulDepartureTimestamp(
+  flight.departureDate,
+  flight.departureTime,
+);
 
       // SCHEDULED / DELAYED -> BOARDING (45 minutes before departure).
       if (
