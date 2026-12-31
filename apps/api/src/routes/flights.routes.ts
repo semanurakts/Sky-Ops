@@ -8,6 +8,7 @@ import { Router, type NextFunction, type Response } from "express";
 import type { Prisma } from "../generated/prisma/client.js";
 
 import { prisma } from "../lib/prisma.js";
+import { getIstanbulDepartureTimestamp } from "../lib/time-zone.js";
 import { requireTrustedOrigin } from "../middleware/origin.middleware.js";
 import { applyFlightArrivalOperations } from "../services/flight-arrival.service.js";
 import { getPersonnelAvailability } from "../services/personnel-availability.service.js";
@@ -212,8 +213,11 @@ function parseDateOnly(value: string): Date | null {
 }
 
 function departureTimestamp(date: Date, time: string): number {
-  const dateOnly = date.toISOString().slice(0, 10);
-  return new Date(`${dateOnly}T${time}:00.000Z`).getTime();
+  try {
+    return getIstanbulDepartureTimestamp(date, time);
+  } catch {
+    return Number.NaN;
+  }
 }
 
 function isEditable(flight: {

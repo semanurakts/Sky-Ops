@@ -1,4 +1,4 @@
-
+import { getIstanbulDepartureTimestamp } from "../lib/time-zone.js";
 import type { Prisma } from "../generated/prisma/client.js";
 
 const TERMINAL_STATUSES = ["ARRIVED", "CANCELLED"] as const;
@@ -28,9 +28,11 @@ export interface PersonnelAvailabilityInput {
 }
 
 function departureTimestamp(date: Date, time: string): number {
-  const dateOnly = date.toISOString().slice(0, 10);
-
-  return new Date(`${dateOnly}T${time}:00.000Z`).getTime();
+  try {
+    return getIstanbulDepartureTimestamp(date, time);
+  } catch {
+    return Number.NaN;
+  }
 }
 
 export async function getPersonnelAvailability(
