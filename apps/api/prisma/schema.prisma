@@ -525,3 +525,27 @@ configuration SystemConfiguration @relation(fields: [configurationKey], referenc
   @@index([actorUserId, createdAt])
   @@index([createdAt])
 }
+
+model PersonnelFatigueApproval {
+  id String @id @default(uuid()) @db.Uuid
+
+  flightId   String @db.VarChar(20)
+  flightNo   String @db.VarChar(20)
+
+  personnelId   String @db.VarChar(20)
+  personnelName String @db.VarChar(150)
+
+  approverUserId    String   @db.Uuid
+  approverEmail     String   @db.VarChar(254)
+  approverRole      UserRole
+  approverSessionId String   @db.Uuid
+
+  approvedFatiguePoint Float
+  reason               String @db.VarChar(500)
+
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([flightId, personnelId, createdAt])
+  @@index([personnelId, createdAt])
+  @@index([approverUserId, createdAt])
+}

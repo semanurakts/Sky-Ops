@@ -9,16 +9,22 @@ import app from "../app.js";
 import { prisma } from "../lib/prisma.js";
 import {
   createSession,
+  hashSessionToken,
   SESSION_COOKIE_NAME,
 } from "../services/session.service.js";
 import { runFlightOperations } from "../services/flight-operations.service.js";
 
 const trustedOrigin = "http://localhost:5173";
 
-type TestRole = "SYSTEM_ADMIN" | "STAFF" | "PASSENGER";
+type TestRole =
+  | "SYSTEM_ADMIN"
+  | "OPERATIONS_ADMIN"
+  | "STAFF"
+  | "PASSENGER";
 
 const createdUserIds: string[] = [];
 const createdFlightIds: string[] = [];
+const createdFatigueTestFlightIds: string[] = [];
 const createdFlightNumberTestIds: string[] = [];
 const createdOvernightFlightIds: string[] = [];
 const createdPersonnelIds: string[] = [];
@@ -26,6 +32,14 @@ const createdAircraftIds: string[] = [];
 const createdRouteDurationIds: string[] = [];
 const createdBookingIds: string[] = [];
 const cookies: Partial<Record<TestRole, string>> = {};
+
+interface TestActor {
+  userId: string;
+  email: string;
+  sessionId: string;
+}
+
+const testActors: Partial<Record<TestRole, TestActor>> = {};
 
 let baseUrl = "";
 let server: ReturnType<typeof app.listen>;
@@ -65,7 +79,22 @@ async function createTestUser(role: TestRole): Promise<void> {
 
   const session = await createSession(user.id);
 
+  const storedSession = await prisma.session.findUniqueOrThrow({
+    where: {
+      tokenHash: hashSessionToken(session.token),
+    },
+    select: {
+      id: true,
+    },
+  });
+
   cookies[role] = `${SESSION_COOKIE_NAME}=${session.token}`;
+
+  testActors[role] = {
+    userId: user.id,
+    email: user.email,
+    sessionId: storedSession.id,
+  };
 }
 
 async function request(
@@ -120,6 +149,38 @@ function makeFlightInput(
     crewIds: [...crewIds],
     ...overrides,
   };
+}
+
+async function createFatigueTestPersonnel(
+  role: "Pilot" | "Kabin Memuru",
+  fatiguePoint: number,
+): Promise<string> {
+  const suffix = randomUUID()
+    .replace(/-/g, "")
+    .slice(0, 12);
+
+  const id = `fat-${suffix}`;
+
+  const origin = await prisma.airport.findUniqueOrThrow({
+    where: { id: originAirportId },
+    select: { code: true },
+  });
+
+  await prisma.personnel.create({
+    data: {
+      id,
+      name: `Fatigue Test ${role} ${suffix}`,
+      role,
+      status: "AVAILABLE",
+      fatiguePoint,
+      currentAirportId: originAirportId,
+      currentLocation: origin.code,
+    },
+  });
+
+  createdPersonnelIds.push(id);
+
+  return id;
 }
 
 async function readError(response: Response): Promise<string | undefined> {
@@ -243,9 +304,10 @@ sameCityAirportId = `same-${tag}`;
 
   createdPersonnelIds.push(pilotId, ...crewIds);
 
-  await createTestUser("SYSTEM_ADMIN");
-  await createTestUser("STAFF");
-  await createTestUser("PASSENGER");
+await createTestUser("SYSTEM_ADMIN");
+await createTestUser("OPERATIONS_ADMIN");
+await createTestUser("STAFF");
+await createTestUser("PASSENGER");
 
   server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -286,6 +348,14 @@ after(async () => {
       where: { id: { in: createdFlightIds } },
     });
   }
+
+  if (createdFatigueTestFlightIds.length > 0) {
+  await prisma.flight.deleteMany({
+    where: {
+      id: { in: createdFatigueTestFlightIds },
+    },
+  });
+}
 
   if (createdFlightNumberTestIds.length > 0) {
   await prisma.flight.deleteMany({
@@ -776,6 +846,210 @@ test("Personnel schedule conflicts are rejected", async () => {
 
   assert.equal(response.status, 409);
   assert.equal(await readError(response), "PERSONNEL_SCHEDULE_CONFLICT");
+});
+
+test("Personnel with fatigue below 80 can be assigned without approval", async () => {
+  const fatiguePilotId = await createFatigueTestPersonnel("Pilot", 79);
+
+  const response = await request("/flights", {
+    role: "STAFF",
+    method: "POST",
+    origin: trustedOrigin,
+    body: makeFlightInput({
+      flightNumber: "0781",
+      departureDate: dateInDays(41),
+      departureTime: "12:00",
+      gate: "F-81",
+      pilotId: fatiguePilotId,
+    }),
+  });
+
+  assert.equal(response.status, 201);
+
+  const payload = await response.json() as {
+    flight: { id: string };
+  };
+
+  createdFatigueTestFlightIds.push(payload.flight.id);
+
+  const approvals = await prisma.personnelFatigueApproval.findMany({
+    where: { flightId: payload.flight.id },
+  });
+
+  assert.equal(approvals.length, 0);
+});
+
+test("STAFF cannot assign personnel with fatigue of 80 or higher", async () => {
+  const fatiguePilotId = await createFatigueTestPersonnel("Pilot", 80);
+  const previousApprovalCount =
+    await prisma.personnelFatigueApproval.count();
+
+  const response = await request("/flights", {
+    role: "STAFF",
+    method: "POST",
+    origin: trustedOrigin,
+    body: makeFlightInput({
+      flightNumber: "0782",
+      departureDate: dateInDays(42),
+      departureTime: "12:00",
+      gate: "F-82",
+      pilotId: fatiguePilotId,
+    }),
+  });
+
+  assert.equal(response.status, 403);
+  assert.equal(
+    await readError(response),
+    "FATIGUE_APPROVAL_FORBIDDEN",
+  );
+
+  assert.equal(
+    await prisma.personnelFatigueApproval.count(),
+    previousApprovalCount,
+  );
+});
+
+test("Manager cannot approve high-fatigue personnel without a reason", async () => {
+  const fatiguePilotId = await createFatigueTestPersonnel("Pilot", 80);
+  const previousApprovalCount =
+    await prisma.personnelFatigueApproval.count();
+
+  const response = await request("/flights", {
+    role: "SYSTEM_ADMIN",
+    method: "POST",
+    origin: trustedOrigin,
+    body: makeFlightInput({
+      flightNumber: "0783",
+      departureDate: dateInDays(43),
+      departureTime: "12:00",
+      gate: "F-83",
+      pilotId: fatiguePilotId,
+    }),
+  });
+
+  assert.equal(response.status, 400);
+  assert.equal(
+    await readError(response),
+    "FATIGUE_APPROVAL_REASON_REQUIRED",
+  );
+
+  assert.equal(
+    await prisma.personnelFatigueApproval.count(),
+    previousApprovalCount,
+  );
+});
+
+test("SYSTEM_ADMIN can approve a high-fatigue pilot with a reason", async () => {
+  const fatiguePilotId = await createFatigueTestPersonnel("Pilot", 80);
+  const actor = testActors.SYSTEM_ADMIN;
+
+  assert.ok(actor);
+
+  const reason = "Approved due to operational staffing requirements.";
+
+  const response = await request("/flights", {
+    role: "SYSTEM_ADMIN",
+    method: "POST",
+    origin: trustedOrigin,
+    body: makeFlightInput({
+      flightNumber: "0784",
+      departureDate: dateInDays(44),
+      departureTime: "12:00",
+      gate: "F-84",
+      pilotId: fatiguePilotId,
+      fatigueApprovalReason: reason,
+    }),
+  });
+
+  assert.equal(response.status, 201);
+
+  const payload = await response.json() as {
+    flight: {
+      id: string;
+      flightNo: string;
+    };
+  };
+
+  createdFatigueTestFlightIds.push(payload.flight.id);
+
+  const approval = await prisma.personnelFatigueApproval.findFirstOrThrow({
+    where: {
+      flightId: payload.flight.id,
+      personnelId: fatiguePilotId,
+    },
+  });
+
+  assert.equal(approval.flightNo, payload.flight.flightNo);
+  assert.equal(approval.personnelName.startsWith("Fatigue Test Pilot"), true);
+  assert.equal(approval.approverUserId, actor.userId);
+  assert.equal(approval.approverEmail, actor.email);
+  assert.equal(approval.approverRole, "SYSTEM_ADMIN");
+  assert.equal(approval.approverSessionId, actor.sessionId);
+  assert.equal(approval.approvedFatiguePoint, 80);
+  assert.equal(approval.reason, reason);
+});
+
+test("OPERATIONS_ADMIN can approve multiple high-fatigue personnel separately", async () => {
+  const fatiguePilotId = await createFatigueTestPersonnel("Pilot", 82);
+  const fatigueCrewOneId = await createFatigueTestPersonnel("Kabin Memuru", 84);
+  const fatigueCrewTwoId = await createFatigueTestPersonnel("Kabin Memuru", 86);
+
+  const actor = testActors.OPERATIONS_ADMIN;
+
+  assert.ok(actor);
+
+  const reason = "Approved for operational continuity.";
+
+  const response = await request("/flights", {
+    role: "OPERATIONS_ADMIN",
+    method: "POST",
+    origin: trustedOrigin,
+    body: makeFlightInput({
+      flightNumber: "0785",
+      departureDate: dateInDays(45),
+      departureTime: "12:00",
+      gate: "F-85",
+      pilotId: fatiguePilotId,
+      crewIds: [fatigueCrewOneId, fatigueCrewTwoId],
+      fatigueApprovalReason: reason,
+    }),
+  });
+
+  assert.equal(response.status, 201);
+
+  const payload = await response.json() as {
+    flight: {
+      id: string;
+    };
+  };
+
+  createdFatigueTestFlightIds.push(payload.flight.id);
+
+  const approvals = await prisma.personnelFatigueApproval.findMany({
+    where: { flightId: payload.flight.id },
+  });
+
+  assert.equal(approvals.length, 3);
+
+  const expectedPersonnel = [
+    { id: fatiguePilotId, fatigue: 82 },
+    { id: fatigueCrewOneId, fatigue: 84 },
+    { id: fatigueCrewTwoId, fatigue: 86 },
+  ];
+
+  for (const expected of expectedPersonnel) {
+    const approval = approvals.find(
+      (item) => item.personnelId === expected.id,
+    );
+
+    assert.ok(approval);
+    assert.equal(approval.approvedFatiguePoint, expected.fatigue);
+    assert.equal(approval.approverUserId, actor.userId);
+    assert.equal(approval.approverEmail, actor.email);
+    assert.equal(approval.approverRole, "OPERATIONS_ADMIN");
+    assert.equal(approval.approverSessionId, actor.sessionId);
+    assert.equal(approval.reason, reason);
+  }
 });
 
 test("Personnel availability returns location, schedule and fatigue states", async () => {
@@ -1991,6 +2265,9 @@ test("Flight updates are rejected when they create an aircraft schedule conflict
     .slice(0, 8)
     .toUpperCase();
 
+      const uniqueFlightNumber = String(
+    1000 + (Number.parseInt(suffix.slice(0, 4), 16) % 9000),
+  );
   const testDate = dateInDays(20);
   const reverseRouteId = `RR-${suffix}`;
 
@@ -2012,14 +2289,18 @@ test("Flight updates are rejected when they create an aircraft schedule conflict
     method: "POST",
     origin: trustedOrigin,
     body: makeFlightInput({
-      flightNumber: "0781",
+      flightNumber: uniqueFlightNumber,
       departureDate: testDate,
       departureTime: "09:00",
       gate: "Y-71",
     }),
   });
 
-  assert.equal(firstResponse.status, 201);
+  assert.equal(
+  firstResponse.status,
+  201,
+  await firstResponse.clone().text(),
+);
 
   const firstResult = await firstResponse.json() as {
     flight: {
@@ -2084,7 +2365,7 @@ test("Flight updates are rejected when they create an aircraft schedule conflict
       method: "PUT",
       origin: trustedOrigin,
       body: makeFlightInput({
-        flightNumber: "0781",
+        flightNumber: uniqueFlightNumber,
         departureDate: testDate,
         departureTime: "10:00",
         gate: "Y-72",

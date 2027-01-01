@@ -20,6 +20,7 @@ jobs:
 
     env:
       DATABASE_URL: postgresql://skyops:skyops_ci_password@127.0.0.1:5432/skyops_test?schema=public
+      TEST_DATABASE_URL: postgresql://skyops:skyops_ci_password@127.0.0.1:5432/skyops_test?schema=public
 
     services:
       postgres:
