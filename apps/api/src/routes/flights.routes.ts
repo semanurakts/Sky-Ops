@@ -69,6 +69,14 @@ interface FlightInput {
   pilotId: string;
   crewIds: string[];
   status: "SCHEDULED" | "DELAYED";
+  fatigueApprovalReason: string;
+}
+
+interface FlightActor {
+  userId: string;
+  email: string;
+  role: "SYSTEM_ADMIN" | "OPERATIONS_ADMIN" | "STAFF" | "PASSENGER";
+  sessionId: string;
 }
 
 function getSingleRouteParam(
@@ -250,6 +258,33 @@ function parseFlightInput(value: unknown): FlightInput {
       ? "SCHEDULED"
       : readString(value, "status");
 
+      const fatigueApprovalReasonValue = value.fatigueApprovalReason;
+
+if (
+  fatigueApprovalReasonValue !== undefined &&
+  fatigueApprovalReasonValue !== null &&
+  typeof fatigueApprovalReasonValue !== "string"
+) {
+  throw new FlightApiError(
+    400,
+    "INVALID_FATIGUE_APPROVAL_REASON",
+    "Fatigue approval reason must be a text value.",
+  );
+}
+
+const fatigueApprovalReason =
+  typeof fatigueApprovalReasonValue === "string"
+    ? fatigueApprovalReasonValue.trim()
+    : "";
+
+if (fatigueApprovalReason.length > 500) {
+  throw new FlightApiError(
+    400,
+    "INVALID_FATIGUE_APPROVAL_REASON",
+    "Fatigue approval reason cannot exceed 500 characters.",
+  );
+}
+
   if (
     requestedStatus !== "SCHEDULED" &&
     requestedStatus !== "DELAYED"
@@ -389,6 +424,7 @@ function parseFlightInput(value: unknown): FlightInput {
     pilotId,
     crewIds,
     status: requestedStatus,
+    fatigueApprovalReason,
   };
 }
 
@@ -466,6 +502,7 @@ function handleError(
 
 async function saveFlight(
   input: FlightInput,
+  actor: FlightActor,
   flightId?: string,
 ) {
   return prisma.$transaction(
@@ -665,6 +702,31 @@ for (const person of [pilot, ...crew]) {
   }
 }
 
+const highFatiguePersonnel = [pilot, ...crew].flatMap((person) =>
+  person && person.fatigueWarning ? [person] : [],
+);
+
+if (highFatiguePersonnel.length > 0) {
+  if (
+    actor.role !== "SYSTEM_ADMIN" &&
+    actor.role !== "OPERATIONS_ADMIN"
+  ) {
+    throw new FlightApiError(
+      403,
+      "FATIGUE_APPROVAL_FORBIDDEN",
+      "Only system administrators and operations administrators can approve high-fatigue personnel assignments.",
+    );
+  }
+
+  if (!input.fatigueApprovalReason) {
+    throw new FlightApiError(
+      400,
+      "FATIGUE_APPROVAL_REASON_REQUIRED",
+      "A reason is required to approve high-fatigue personnel assignments.",
+    );
+  }
+}
+
       // Revalidate the aircraft schedule before changing an assigned flight.
       if (currentFlight) {
         const aircraftAssignment = await tx.flightAircraft.findUnique({
@@ -724,6 +786,23 @@ for (const person of [pilot, ...crew]) {
           },
         });
       }
+
+      if (highFatiguePersonnel.length > 0) {
+  await tx.personnelFatigueApproval.createMany({
+    data: highFatiguePersonnel.map((person) => ({
+      flightId: savedFlight.id,
+      flightNo: savedFlight.flightNo,
+      personnelId: person.id,
+      personnelName: person.name,
+      approverUserId: actor.userId,
+      approverEmail: actor.email,
+      approverRole: actor.role,
+      approverSessionId: actor.sessionId,
+      approvedFatiguePoint: person.fatiguePoint,
+      reason: input.fatigueApprovalReason,
+    })),
+  });
+}
 
       await tx.flightCrewAssignment.createMany({
         data: input.crewIds.map((personnelId) => ({
@@ -1282,8 +1361,24 @@ router.get("/:id", async (req, res, next) => {
 // POST /flights
 router.post("/", requireTrustedOrigin, async (req, res, next) => {
   try {
+    if (!req.auth) {
+      throw new FlightApiError(
+        401,
+        "UNAUTHENTICATED",
+        "Authentication is required.",
+      );
+    }
+
     const input = parseFlightInput(req.body);
-    const flight = await saveFlight(input);
+
+    const actor: FlightActor = {
+      userId: req.auth.user.id,
+      email: req.auth.user.email,
+      role: req.auth.user.role,
+      sessionId: req.auth.sessionId,
+    };
+
+    const flight = await saveFlight(input, actor);
 
     res.status(201).json({
       flight: serializeFlight(flight),
@@ -1713,8 +1808,24 @@ router.put("/:id", requireTrustedOrigin, async (req, res, next) => {
       throw new FlightApiError(400, "INVALID_FLIGHT_ID", "Invalid flight ID.");
     }
 
-    const input = parseFlightInput(req.body);
-    const flight = await saveFlight(input, id);
+if (!req.auth) {
+  throw new FlightApiError(
+    401,
+    "UNAUTHENTICATED",
+    "Authentication is required.",
+  );
+}
+
+const input = parseFlightInput(req.body);
+
+const actor: FlightActor = {
+  userId: req.auth.user.id,
+  email: req.auth.user.email,
+  role: req.auth.user.role,
+  sessionId: req.auth.sessionId,
+};
+
+const flight = await saveFlight(input, actor, id);
 
     res.status(200).json({
       flight: serializeFlight(flight),
