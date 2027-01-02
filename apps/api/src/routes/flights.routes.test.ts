@@ -183,6 +183,58 @@ async function createFatigueTestPersonnel(
   return id;
 }
 
+async function createFatigueUpdateTestFlight(
+  dayOffset: number,
+  gate: string,
+): Promise<{
+  id: string;
+  flightNumber: string;
+  departureDate: string;
+  gate: string;
+}> {
+  const suffix = randomUUID()
+    .replace(/-/g, "")
+    .slice(0, 8)
+    .toUpperCase();
+
+  const flightNumber = String(
+    1000 + (Number.parseInt(suffix.slice(0, 4), 16) % 9000),
+  );
+
+  const scheduledDate = dateInDays(dayOffset);
+
+  const response = await request("/flights", {
+    role: "STAFF",
+    method: "POST",
+    origin: trustedOrigin,
+    body: makeFlightInput({
+      flightNumber,
+      departureDate: scheduledDate,
+      departureTime: "12:00",
+      gate,
+    }),
+  });
+
+  assert.equal(
+    response.status,
+    201,
+    await response.clone().text(),
+  );
+
+  const payload = await response.json() as {
+    flight: { id: string };
+  };
+
+  createdFatigueTestFlightIds.push(payload.flight.id);
+
+  return {
+    id: payload.flight.id,
+    flightNumber,
+    departureDate: scheduledDate,
+    gate,
+  };
+}
+
 async function readError(response: Response): Promise<string | undefined> {
   const payload = await response.json() as {
     error?: { code?: string };
@@ -1048,6 +1100,213 @@ test("OPERATIONS_ADMIN can approve multiple high-fatigue personnel separately", 
     assert.equal(approval.approverEmail, actor.email);
     assert.equal(approval.approverRole, "OPERATIONS_ADMIN");
     assert.equal(approval.approverSessionId, actor.sessionId);
+    assert.equal(approval.reason, reason);
+  }
+});
+
+test("STAFF cannot assign high-fatigue personnel when updating a flight", async () => {
+  const flight = await createFatigueUpdateTestFlight(51, "H-91");
+  const fatiguePilotId = await createFatigueTestPersonnel("Pilot", 80);
+
+  const previousApprovalCount =
+    await prisma.personnelFatigueApproval.count();
+
+  const response = await request(
+    `/flights/${encodeURIComponent(flight.id)}`,
+    {
+      role: "STAFF",
+      method: "PUT",
+      origin: trustedOrigin,
+      body: makeFlightInput({
+        flightNumber: flight.flightNumber,
+        departureDate: flight.departureDate,
+        departureTime: "12:00",
+        gate: flight.gate,
+        pilotId: fatiguePilotId,
+      }),
+    },
+  );
+
+  assert.equal(
+    response.status,
+    403,
+    await response.clone().text(),
+  );
+
+  assert.equal(
+    await readError(response),
+    "FATIGUE_APPROVAL_FORBIDDEN",
+  );
+
+  assert.equal(
+    await prisma.personnelFatigueApproval.count(),
+    previousApprovalCount,
+  );
+});
+
+test("Manager cannot approve high-fatigue personnel without a reason when updating a flight", async () => {
+  const flight = await createFatigueUpdateTestFlight(52, "H-92");
+  const fatiguePilotId = await createFatigueTestPersonnel("Pilot", 80);
+
+  const previousApprovalCount =
+    await prisma.personnelFatigueApproval.count();
+
+  const response = await request(
+    `/flights/${encodeURIComponent(flight.id)}`,
+    {
+      role: "SYSTEM_ADMIN",
+      method: "PUT",
+      origin: trustedOrigin,
+      body: makeFlightInput({
+        flightNumber: flight.flightNumber,
+        departureDate: flight.departureDate,
+        departureTime: "12:00",
+        gate: flight.gate,
+        pilotId: fatiguePilotId,
+      }),
+    },
+  );
+
+  assert.equal(
+    response.status,
+    400,
+    await response.clone().text(),
+  );
+
+  assert.equal(
+    await readError(response),
+    "FATIGUE_APPROVAL_REASON_REQUIRED",
+  );
+
+  assert.equal(
+    await prisma.personnelFatigueApproval.count(),
+    previousApprovalCount,
+  );
+});
+
+test("SYSTEM_ADMIN can approve high-fatigue personnel when updating a flight", async () => {
+  const flight = await createFatigueUpdateTestFlight(53, "H-93");
+  const fatiguePilotId = await createFatigueTestPersonnel("Pilot", 80);
+  const actor = testActors.SYSTEM_ADMIN;
+
+  assert.ok(actor);
+
+  const reason = "Approved after reviewing operational staffing requirements.";
+
+  const previousApprovalCount =
+    await prisma.personnelFatigueApproval.count();
+
+  const response = await request(
+    `/flights/${encodeURIComponent(flight.id)}`,
+    {
+      role: "SYSTEM_ADMIN",
+      method: "PUT",
+      origin: trustedOrigin,
+      body: makeFlightInput({
+        flightNumber: flight.flightNumber,
+        departureDate: flight.departureDate,
+        departureTime: "12:00",
+        gate: flight.gate,
+        pilotId: fatiguePilotId,
+        fatigueApprovalReason: reason,
+      }),
+    },
+  );
+
+  assert.equal(
+    response.status,
+    200,
+    await response.clone().text(),
+  );
+
+  const approval = await prisma.personnelFatigueApproval.findFirstOrThrow({
+    where: {
+      flightId: flight.id,
+      personnelId: fatiguePilotId,
+    },
+  });
+
+  assert.equal(approval.approverUserId, actor.userId);
+  assert.equal(approval.approverEmail, actor.email);
+  assert.equal(approval.approverRole, "SYSTEM_ADMIN");
+  assert.equal(approval.approverSessionId, actor.sessionId);
+  assert.equal(approval.approvedFatiguePoint, 80);
+  assert.equal(approval.reason, reason);
+
+  assert.equal(
+    await prisma.personnelFatigueApproval.count(),
+    previousApprovalCount + 1,
+  );
+});
+
+test("OPERATIONS_ADMIN can approve multiple high-fatigue personnel when updating a flight", async () => {
+  const flight = await createFatigueUpdateTestFlight(54, "H-94");
+
+  const fatiguePilotId = await createFatigueTestPersonnel("Pilot", 82);
+  const fatigueCrewOneId = await createFatigueTestPersonnel("Kabin Memuru", 84);
+  const fatigueCrewTwoId = await createFatigueTestPersonnel("Kabin Memuru", 86);
+
+  const actor = testActors.OPERATIONS_ADMIN;
+
+  assert.ok(actor);
+
+  const reason = "Approved for operational continuity after reviewing crew fatigue.";
+
+  const previousApprovalCount =
+    await prisma.personnelFatigueApproval.count();
+
+  const response = await request(
+    `/flights/${encodeURIComponent(flight.id)}`,
+    {
+      role: "OPERATIONS_ADMIN",
+      method: "PUT",
+      origin: trustedOrigin,
+      body: makeFlightInput({
+        flightNumber: flight.flightNumber,
+        departureDate: flight.departureDate,
+        departureTime: "12:00",
+        gate: flight.gate,
+        pilotId: fatiguePilotId,
+        crewIds: [fatigueCrewOneId, fatigueCrewTwoId],
+        fatigueApprovalReason: reason,
+      }),
+    },
+  );
+
+  assert.equal(
+    response.status,
+    200,
+    await response.clone().text(),
+  );
+
+  const approvals = await prisma.personnelFatigueApproval.findMany({
+    where: { flightId: flight.id },
+  });
+
+  assert.equal(approvals.length, 3);
+  assert.equal(
+    await prisma.personnelFatigueApproval.count(),
+    previousApprovalCount + 3,
+  );
+
+  const expectedPersonnel = [
+    { id: fatiguePilotId, fatigue: 82 },
+    { id: fatigueCrewOneId, fatigue: 84 },
+    { id: fatigueCrewTwoId, fatigue: 86 },
+  ];
+
+  for (const expected of expectedPersonnel) {
+    const approval = approvals.find(
+      (item) => item.personnelId === expected.id,
+    );
+
+    assert.ok(approval);
+
+    assert.equal(approval.approverUserId, actor.userId);
+    assert.equal(approval.approverEmail, actor.email);
+    assert.equal(approval.approverRole, "OPERATIONS_ADMIN");
+    assert.equal(approval.approverSessionId, actor.sessionId);
+    assert.equal(approval.approvedFatiguePoint, expected.fatigue);
     assert.equal(approval.reason, reason);
   }
 });
