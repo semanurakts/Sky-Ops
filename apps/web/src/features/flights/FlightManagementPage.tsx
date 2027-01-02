@@ -7,7 +7,7 @@ import {
 } from "react";
 
 import type { DashboardLanguage } from "../dashboard/components/DashboardSidebar";
-
+import { useAuth } from "../auth/useAuth";
 import flatpickr from "flatpickr";
 import { Turkish } from "flatpickr/dist/l10n/tr.js";
 import "flatpickr/dist/flatpickr.min.css";
@@ -180,6 +180,7 @@ interface FlightFormState {
   pilotId: string;
   crewIds: string[];
   status: FlightStatus | "";
+  fatigueApprovalReason: string;
 }
 
 interface ApiError {
@@ -232,6 +233,7 @@ function createEmptyForm(): FlightFormState {
     pilotId: "",
     crewIds: [],
     status: "",
+    fatigueApprovalReason: "",
   };
 }
 
@@ -833,6 +835,11 @@ function FlightManagementPage({
   language: DashboardLanguage;
 }) {
   const tr = language === "tr";
+const { user } = useAuth();
+
+const canApproveHighFatigue =
+  user?.role === "SYSTEM_ADMIN" ||
+  user?.role === "OPERATIONS_ADMIN";
   const [clock, setClock] = useState({
   today: "",
   hours: 0,
@@ -1489,6 +1496,7 @@ setFlightDetailsEditable(canEditDetails);
         pilotId: flight.pilotId ?? "",
         crewIds: flight.crew.map((person) => person.id),
         status: flight.status,
+        fatigueApprovalReason: "",
       });
 
       setFormOpen(true);
@@ -1509,6 +1517,36 @@ async function handleFormSubmit(
 
   const isCreating = !editingId;
   const shouldSaveDetails = isCreating || flightDetailsEditable;
+  const selectedHighFatiguePersonnel = [
+  ...(personnelAvailability?.pilots.filter(
+    (person) =>
+      person.id === form.pilotId && person.fatigueWarning,
+  ) ?? []),
+  ...(personnelAvailability?.cabinCrew.filter(
+    (person) =>
+      form.crewIds.includes(person.id) && person.fatigueWarning,
+  ) ?? []),
+];
+
+if (shouldSaveDetails && selectedHighFatiguePersonnel.length > 0) {
+  if (!canApproveHighFatigue) {
+    setFormError(
+      tr
+        ? "Yüksek yorgunluklu personel atamak için yönetici onayı gerekir."
+        : "Manager approval is required to assign high-fatigue personnel.",
+    );
+    return;
+  }
+
+  if (!form.fatigueApprovalReason.trim()) {
+    setFormError(
+      tr
+        ? "Yüksek yorgunluklu personel için onay gerekçesi zorunludur."
+        : "An approval reason is required for high-fatigue personnel.",
+    );
+    return;
+  }
+}
 
   const normalizedFlightNumber = shouldSaveDetails
     ? formatFlightNumber(form.flightNumber)
@@ -1772,6 +1810,16 @@ const availableDestinations =
 
 const availableCrew = personnelAvailability?.cabinCrew ?? [];
 const availablePilots = personnelAvailability?.pilots ?? [];
+const selectedHighFatiguePersonnel = [
+  ...availablePilots.filter(
+    (person) =>
+      person.id === form.pilotId && person.fatigueWarning,
+  ),
+  ...availableCrew.filter(
+    (person) =>
+      form.crewIds.includes(person.id) && person.fatigueWarning,
+  ),
+];
 const todayDate = clock.today;
 const isDepartureToday =
   todayDate !== "" && form.departureDate === todayDate;
@@ -2584,7 +2632,9 @@ onClick={() => {
           ? [tr ? "Yorgunluk uyarısı" : "Fatigue warning"]
           : []),
       ].join(" · "),
-      disabled: pilot.availabilityStatus !== "AVAILABLE",
+      disabled:
+  pilot.availabilityStatus !== "AVAILABLE" ||
+  (pilot.fatigueWarning && !canApproveHighFatigue),
     }))}
     placeholder={copy.selectPilot}
     ariaLabel={tr ? "Sorumlu Pilot" : "Responsible Pilot"}
@@ -2684,7 +2734,14 @@ onClick={() => {
         type="button"
         className={isSelected ? "crew-item active" : "crew-item"}
         aria-pressed={isSelected}
-        disabled={!isSelected && (limitReached || !isAvailable)}
+        disabled={
+  !isSelected &&
+  (
+    limitReached ||
+    !isAvailable ||
+    (person.fatigueWarning && !canApproveHighFatigue)
+  )
+}
         onClick={() => {
           const nextCrewIds = isSelected
             ? form.crewIds.filter((id) => id !== personId)
@@ -2752,6 +2809,62 @@ onClick={() => {
                   {copy.crewHint}
                 </small>
               </div>
+              {selectedHighFatiguePersonnel.length > 0 && (
+  <div className="flight-modal-section flight-fatigue-approval">
+    <div className="flight-fatigue-approval-warning" role="alert">
+      <strong>
+        {tr
+          ? "Yüksek yorgunluk uyarısı"
+          : "High fatigue warning"}
+      </strong>
+
+      <ul>
+        {selectedHighFatiguePersonnel.map((person) => (
+          <li key={person.id}>
+            {person.name} — {person.fatiguePoint} FP
+          </li>
+        ))}
+      </ul>
+
+      <p>
+        {canApproveHighFatigue
+          ? tr
+            ? "Bu personelin atanması için yönetici onayı ve gerekçe gereklidir."
+            : "Manager approval and a reason are required to assign this personnel."
+          : tr
+            ? "Bu personeli atamak için SYSTEM_ADMIN veya OPERATIONS_ADMIN onayı gerekir."
+            : "SYSTEM_ADMIN or OPERATIONS_ADMIN approval is required to assign this personnel."}
+      </p>
+    </div>
+
+    {canApproveHighFatigue && (
+      <label className="flight-fatigue-approval-label">
+        {tr ? "Yönetici Onay Gerekçesi" : "Manager Approval Reason"}
+
+        <textarea
+          value={form.fatigueApprovalReason}
+          onChange={(event) =>
+            updateForm("fatigueApprovalReason", event.target.value)
+          }
+          maxLength={500}
+          rows={3}
+          required
+          placeholder={
+            tr
+              ? "Yüksek yorgunluklu personelin atanma gerekçesini yazın..."
+              : "Enter the reason for assigning high-fatigue personnel..."
+          }
+        />
+
+        <small className="flight-form-hint">
+          {tr
+            ? "En fazla 500 karakter. Bu gerekçe onay geçmişine kaydedilir."
+            : "Maximum 500 characters. This reason will be stored in the approval history."}
+        </small>
+      </label>
+    )}
+  </div>
+)}
 </fieldset>
 <div className="flight-modal-section flight-status-form-section">
   <label id="flight-form-status-label">
